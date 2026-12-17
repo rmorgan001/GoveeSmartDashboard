@@ -71,20 +71,75 @@
                         <ListBoxItem Content="OFF" />
                     </ListBox>
                 </StackPanel>
-                <Viewbox Grid.Row="3" Margin="10" StretchDirection="DownOnly">
-                    <TextBlock MaxWidth="600"
-                               FontSize="48"
-                               FontWeight="Bold"
-                               Foreground="#B22222"
-                               Text="{Binding FanStatement}"
-                               TextAlignment="Center"
-                               TextWrapping="Wrap" />
-                </Viewbox>
+                <ScrollViewer Grid.Row="3">
+                    <StackPanel MaxWidth="620"
+                                Margin="10"
+                                HorizontalAlignment="Center"
+                                Spacing="6">
+                        <Border HorizontalAlignment="Center"
+                                Padding="10,4"
+                                Background="{Binding ModeBannerBg}"
+                                CornerRadius="8">
+                            <TextBlock FontSize="14"
+                                       Foreground="{Binding ModeBannerFg}"
+                                       Text="{Binding ModeBannerText}"
+                                       TextWrapping="Wrap" />
+                        </Border>
+                        <TextBlock FontSize="64"
+                                   FontWeight="Bold"
+                                   Foreground="{Binding FanHeadlineColor}"
+                                   Text="{Binding FanHeadline}"
+                                   TextAlignment="Center" />
+                        <TextBlock FontSize="22"
+                                   Foreground="#B22222"
+                                   Text="{Binding FanStatement}"
+                                   TextAlignment="Center"
+                                   TextWrapping="Wrap" />
+                        <TextBlock FontSize="14"
+                                   FontWeight="Normal"
+                                   Foreground="#3A3A3A"
+                                   Text="{Binding FanReadings}"
+                                   TextAlignment="Center"
+                                   TextWrapping="Wrap" />
+                        <TextBlock FontSize="14"
+                                   FontWeight="Normal"
+                                   Foreground="#3A3A3A"
+                                   IsVisible="{Binding FanProgress, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                   Text="{Binding FanProgress}"
+                                   TextAlignment="Center"
+                                   TextWrapping="Wrap" />
+                        <TextBlock FontSize="12"
+                                   FontWeight="Normal"
+                                   Foreground="#5A6470"
+                                   IsVisible="{Binding FanLastCommand, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                   Text="{Binding FanLastCommand}"
+                                   TextAlignment="Center" />
+                        <TextBlock FontSize="12"
+                                   FontWeight="SemiBold"
+                                   Foreground="#B22222"
+                                   IsVisible="{Binding FanLastError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                   Text="{Binding FanLastError}"
+                                   TextAlignment="Center"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+                </ScrollViewer>
             </Grid>
         </TabItem>
 
         <TabItem FontWeight="Bold" Header="Sensors">
-                <ScrollViewer HorizontalAlignment="Center">
+            <Grid RowDefinitions="Auto,*">
+                <Border Margin="5"
+                        Padding="8"
+                        Background="#C77700"
+                        CornerRadius="8"
+                        IsVisible="{Binding IsAutoMode}">
+                    <TextBlock FontSize="13"
+                               FontWeight="Normal"
+                               Foreground="White"
+                               Text="AUTO is active: the temperature rules control Plug 1, so its TURN ON / TURN OFF buttons may be reversed at the next check. Use the Fan selector on the Main tab for a manual setting."
+                               TextWrapping="Wrap" />
+                </Border>
+                <ScrollViewer Grid.Row="1" HorizontalAlignment="Center">
                     <ItemsControl ItemsSource="{Binding Devices}">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
@@ -192,6 +247,7 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                 </ScrollViewer>
+            </Grid>
         </TabItem>
 
         <TabItem FontWeight="Bold" Header="Settings">

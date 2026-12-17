@@ -21,17 +21,28 @@ public partial class MainWindowViewModel : ObservableObject
     private int _checkCount;
     private void ResetStreak() { _checkTarget = null; _checkCount = 0; }
 
-    [ObservableProperty] public partial string FanStatement { get; set; } = "The fan's state is currently unknown because no data has been collected yet";
+    [ObservableProperty] public partial string FanStatement { get; set; } = "The fan's state is currently unknown because the app hasn't received its first readings yet";
     // 0 = Auto, 1 = On, 2 = Off
     [ObservableProperty] public partial int FanModeIndex { get; set; }
     private bool IsOverride => FanModeIndex != 0;
     private bool OverrideOn => FanModeIndex == 1;
+    [ObservableProperty] public partial string FanHeadline { get; set; } = "FAN UNKNOWN";
+    [ObservableProperty] public partial string FanHeadlineColor { get; set; } = "#C77700";
+    [ObservableProperty] public partial string ModeBannerText { get; set; } = "AUTO: the temperature rules are in control";
+    [ObservableProperty] public partial string ModeBannerBg { get; set; } = "#2F4F4F";
+    [ObservableProperty] public partial string ModeBannerFg { get; set; } = "Gold";
+    [ObservableProperty] public partial string FanReadings { get; set; } = "";
+    [ObservableProperty] public partial string FanProgress { get; set; } = "";
+    [ObservableProperty] public partial string FanLastCommand { get; set; } = "";
+    [ObservableProperty] public partial string FanLastError { get; set; } = "";
+    public bool IsAutoMode => FanModeIndex == 0;
+    private string _fanProgress = "";
     private int _powerInFlight;
     private DateTime _lastPowerSuccess = DateTime.MinValue;
     private DateTime _lastStateChange = DateTime.MinValue;   // last time the plug actually switched
     private DateTime _lastGoodData = DateTime.Now;           // last time both temperatures were available
     private DispatcherTimer? _retryTimer;
-    private string _fanReason = "the sensor data has not been collected yet";
+    private string _fanReason = "the app hasn't received its first readings yet";
     private bool? _fanDesired;
     [ObservableProperty] public partial bool IsBusy { get; set; } 
     [ObservableProperty] public partial string StatusMessage { get; set; } = "Info| Starting…";
@@ -231,6 +242,8 @@ public partial class MainWindowViewModel : ObservableObject
         {
             await _api.SetPowerAsync(Settings.ApiKey,c,on,CancellationToken.None);
             _lastPowerSuccess = DateTime.Now;
+            FanLastCommand = $"Last command sent to the plug: turn {(on ? "ON" : "OFF")} at {DateTime.Now:HH:mm:ss}";
+            FanLastError = "";
             if (Devices.FirstOrDefault(x=>x.Name==c.Name)?.PowerOn != on) _lastStateChange = DateTime.Now;
             Devices.FirstOrDefault(x=>x.Name==c.Name)?.SetPowerKnown(on);
             UpdateFanStatement();
@@ -240,7 +253,9 @@ public partial class MainWindowViewModel : ObservableObject
         }
         catch(Exception ex)
         {
-            StatusMessage=$"Error| Power command failed: {ex.Message}";
+            StatusMessage=$"Couldn't reach the plug: {ex.Message}";
+            FanLastError = $"The last command to the plug failed at {DateTime.Now:HH:mm:ss} ({ex.Message}). The app will keep trying.";
+            UpdateFanStatement();
             _loggingService.LogMessage(LogCategory.Error,StatusMessage);
         }
         finally { Interlocked.Decrement(ref _powerInFlight); }
@@ -275,6 +290,7 @@ public partial class MainWindowViewModel : ObservableObject
 
     partial void OnFanModeIndexChanged(int value)
     {
+        OnPropertyChanged(nameof(IsAutoMode));
         ApplyOverride();
         if (!_fanModeLoaded) return;
         Settings.FanMode = value;
@@ -292,8 +308,9 @@ public partial class MainWindowViewModel : ObservableObject
         var plug = Devices.FirstOrDefault(u => string.Equals(u.Name, "PLUG 1", StringComparison.OrdinalIgnoreCase));
         if (!IsOverride)
         {
-            _loggingService.LogMessage(LogCategory.Action, "Manual fan override off, automatic control resumes");
-            SetFanReason("automatic control is resuming and has not made a decision yet", null);
+            _fanProgress = "";
+        _loggingService.LogMessage(LogCategory.Action, "Manual fan override off, automatic control resumes");
+            SetFanReason("automatic control just resumed and is waiting for the next check", null);
             return;
         }
 
@@ -319,31 +336,63 @@ public partial class MainWindowViewModel : ObservableObject
     private void UpdateFanStatement()
     {
         var plug = Devices.FirstOrDefault(u => string.Equals(u.Name, "PLUG 1", StringComparison.OrdinalIgnoreCase));
+        var inside = Devices.FirstOrDefault(u => string.Equals(u.Name, "INSIDE", StringComparison.OrdinalIgnoreCase));
+        var lanai = Devices.FirstOrDefault(u => string.Equals(u.Name, "LANAI", StringComparison.OrdinalIgnoreCase));
+
+        var known = plug is { Online: true, PowerOn: not null };
+        var actual = known && plug!.PowerOn == true;
+
+        // Headline: the plug's real state, colour coded.
+        FanHeadline = !known ? "FAN UNKNOWN" : actual ? "FAN ON" : "FAN OFF";
+        FanHeadlineColor = !known ? "#C77700" : actual ? "#2E7D32" : "#5A6470";
+
+        // Mode banner.
+        if (IsOverride)
+        {
+            ModeBannerText = $"MANUAL OVERRIDE: fan forced {(OverrideOn ? "ON" : "OFF")}, automatic control is paused";
+            ModeBannerBg = "#C77700"; ModeBannerFg = "White";
+        }
+        else
+        {
+            ModeBannerText = "AUTO: the temperature rules are in control";
+            ModeBannerBg = "#2F4F4F"; ModeBannerFg = "Gold";
+        }
+
+        // Readings next to the thresholds that drive the decision.
+        static string Deg(DeviceCardViewModel? d) => d?.TemperatureF is { } f ? $"{f:F1}°F" : "no reading";
+        var gap = Math.Max(0, Settings.TempHysteresis);
+        FanReadings = $"{inside?.Name ?? "Inside"}: {Deg(inside)} (fan stays off at {Settings.LowTempLimit:0.##}°F or lower)   ·   " +
+                      $"{lanai?.Name ?? "Lanai"}: {Deg(lanai)} (fan on below {Settings.HighTempLimit:0.##}°F, off at {Settings.HighTempLimit + gap:0.##}°F or higher)";
+
+        // Progress: what is happening right now.
+        var want = IsOverride ? OverrideOn : _fanDesired;
+        if (IsOverride && !known) FanProgress = "Waiting for the plug to respond, retrying every 2 seconds";
+        else if (known && want is { } w && w != actual) FanProgress = $"Turning the fan {(w ? "on" : "off")}: waiting for the plug to confirm (retrying every 2 seconds if needed)";
+        else FanProgress = _fanProgress;
+
+        FanStatement = BuildFanStatement(plug);
+    }
+
+    private string BuildFanStatement(DeviceCardViewModel? plug)
+    {
         if (IsOverride)
         {
             // Pending (and retried every check) until the plug reports the requested state, then confirmed.
             if (plug is not { Online: true, PowerOn: not null })
-            {
-                FanStatement = "The fan's state is currently unknown because the plug's state could not be read";
-                return;
-            }
-            FanStatement = plug.PowerOn == OverrideOn
+                return "The fan's state is currently unknown because the app can't read the plug right now";
+            return plug.PowerOn == OverrideOn
                 ? $"You turned the fan {(OverrideOn ? "on" : "off")}"
                 : $"The fan has been turned {(OverrideOn ? "on" : "off")}";
-            return;
         }
         if (plug is not { Online: true, PowerOn: not null })
-        {
-            FanStatement = "The fan's state is currently unknown because the plug's state could not be read";
-            return;
-        }
+            return "The fan's state is currently unknown because the app can't read the plug right now";
 
         var actual = plug.PowerOn.Value;
         var state = actual ? "on" : "off";
         var text = $"The fan is on auto and is currently {state} because {_fanReason}";
         if (_fanDesired is { } want && want != actual)
             text += $" (switching {(want ? "on" : "off")})";
-        FanStatement = text;
+        return text;
     }
 
     // Failsafe: if sensor data has been unavailable too long, turn the fan off rather than leave it running blind.
@@ -351,8 +400,9 @@ public partial class MainWindowViewModel : ObservableObject
     {
         var minutes = Math.Max(1, Settings.SensorLossMinutes);
         if (DateTime.Now - _lastGoodData < TimeSpan.FromMinutes(minutes)) return false;
-        SetFanReason($"{cause} for over {minutes} minutes, so the fan is being turned off", false);
-        StatusMessage = $"No sensor data for over {minutes} minutes: fan OFF";
+        _fanProgress = "Safety shut-off: the sensors have not reported in time";
+        SetFanReason($"{cause} for over {minutes} minutes, so the fan is being turned off to be safe", false);
+        StatusMessage = $"No sensor data for over {minutes} minutes: turning the fan off";
         _loggingService.LogMessage(LogCategory.Warning, StatusMessage);
         if (plug is not null && plug.PowerOn != false && DateTime.Now - _lastPowerSuccess >= TimeSpan.FromSeconds(10))
             plug.TurnOffCommand.Execute(null);
@@ -363,6 +413,7 @@ public partial class MainWindowViewModel : ObservableObject
     {
         try
         {
+            _fanProgress = "";
             var plug1 = Devices.FirstOrDefault(u => string.Equals(u.Name, "PLUG 1", StringComparison.OrdinalIgnoreCase));
             var inside = Devices.FirstOrDefault(u => string.Equals(u.Name, "INSIDE", StringComparison.OrdinalIgnoreCase));
             var lanai = Devices.FirstOrDefault(u => string.Equals(u.Name, "LANAI", StringComparison.OrdinalIgnoreCase));
@@ -380,20 +431,20 @@ public partial class MainWindowViewModel : ObservableObject
 
         if (plug1 == null || inside == null || lanai == null)
         {
-            StatusMessage="Some sensors are missing ";
+            StatusMessage="Some sensors can't be found right now";
             ResetStreak();
-            if (TryFailsafe(plug1, "some sensors have been missing")) return;
-            SetFanReason("some sensors are missing, so the plug was left unchanged", null);
+            if (TryFailsafe(plug1, "some sensors have not been found")) return;
+            SetFanReason("some sensors can't be found right now, so the fan is staying as it is", null);
             _loggingService.LogMessage(LogCategory.Warning,StatusMessage);
             return; /* log any sensors that are null */
         }
 
         if (plug1 is { Online: false } && inside is { Online: false } && lanai is { Online: false })
         {
-            StatusMessage="Some sensors not online ";
+            StatusMessage="The sensors are offline";
             ResetStreak();
             if (TryFailsafe(plug1, "the sensors have been offline")) return;
-            SetFanReason("the sensors are not online, so the plug was left unchanged", null);
+            SetFanReason("the sensors are offline, so the fan is staying as it is", null);
             _loggingService.LogMessage(LogCategory.Warning,StatusMessage);
             return; /* log any sensors that are not online */
         }
@@ -404,10 +455,10 @@ public partial class MainWindowViewModel : ObservableObject
             var missing = new List<string>();
             if (inside.TemperatureF == null) missing.Add(inside.Name);
             if (lanai.TemperatureF == null) missing.Add(lanai.Name);
-            var what = missing.Count == 1 ? $"{missing[0]} temperature is" : $"{string.Join(" and ", missing)} temperatures are";
-            StatusMessage=$"{what} missing";
-            if (TryFailsafe(plug1, $"the {string.Join(" and ", missing)} {(missing.Count == 1 ? "temperature has" : "temperatures have")} been missing")) return;
-            SetFanReason($"the {what} missing, so the plug was left unchanged", null);
+            var names = string.Join(" or ", missing);
+            StatusMessage=$"No temperature reading from {names}";
+            if (TryFailsafe(plug1, $"there has been no temperature reading from {names}")) return;
+            SetFanReason($"there is no temperature reading from {names}, so the fan is staying as it is", null);
             _loggingService.LogMessage(LogCategory.Warning,StatusMessage);
             return; /* log temp data is missing from sensor */
         }
@@ -426,35 +477,36 @@ public partial class MainWindowViewModel : ObservableObject
         if (inside.TemperatureF <= Settings.LowTempLimit)
         {
             target = false;
-            now = $"the {inside.Name} temp of {inside.TemperatureF:F1}° is at or below {Settings.LowTempLimit}°";
-            held = $"the {inside.Name} temp of {inside.TemperatureF:F1}° has been at or below {Settings.LowTempLimit}°";
+            now = $"{inside.Name} is {inside.TemperatureF:F1}°F, at or below your {Settings.LowTempLimit:0.##}°F minimum";
+            held = $"{inside.Name} has been at or below your {Settings.LowTempLimit:0.##}°F minimum (now {inside.TemperatureF:F1}°F)";
         }
         else if (lanai.TemperatureF >= offAbove)
         {
             target = false;
-            now = $"the {lanai.Name} temp of {lanai.TemperatureF:F1}° is at or above {offAbove:0.##}°";
-            held = $"the {lanai.Name} temp of {lanai.TemperatureF:F1}° has been at or above {offAbove:0.##}°";
+            now = $"{lanai.Name} is {lanai.TemperatureF:F1}°F, at or above {offAbove:0.##}°F";
+            held = $"{lanai.Name} has been at or above {offAbove:0.##}°F (now {lanai.TemperatureF:F1}°F)";
         }
         else if (lanai.TemperatureF < Settings.HighTempLimit)
         {
             target = true;
-            now = $"the {lanai.Name} temp of {lanai.TemperatureF:F1}° is below {Settings.HighTempLimit}°";
-            held = $"the {lanai.Name} temp of {lanai.TemperatureF:F1}° has been below {Settings.HighTempLimit}°";
+            now = $"{lanai.Name} is {lanai.TemperatureF:F1}°F, below {Settings.HighTempLimit:0.##}°F";
+            held = $"{lanai.Name} has been below {Settings.HighTempLimit:0.##}°F (now {lanai.TemperatureF:F1}°F)";
             if (inside.TemperatureF <= onAbove && plug1.PowerOn != true)
-                hold = $"the {inside.Name} temp of {inside.TemperatureF:F1}° has not risen above {onAbove:0.##}° yet";
+                hold = $"{inside.Name} is {inside.TemperatureF:F1}°F and needs to be above {onAbove:0.##}°F before the fan can turn back on";
         }
         else
         {
             target = false;
             now = held = "";
-            hold = $"the {lanai.Name} temp of {lanai.TemperatureF:F1}° is between {Settings.HighTempLimit}° and {offAbove:0.##}°";
+            hold = $"{lanai.Name} is {lanai.TemperatureF:F1}°F, between {Settings.HighTempLimit:0.##}°F and {offAbove:0.##}°F";
         }
 
         if (hold is not null)
         {
             ResetStreak();
-            StatusMessage = "Holding current fan state";
-            SetFanReason($"{hold}, so the plug was left unchanged", null);
+            StatusMessage = "The fan is staying as it is";
+            _fanProgress = "The fan keeps its current state while the temperature is between the on and off points";
+            SetFanReason($"{hold}, so the fan is staying as it is", null);
             _loggingService.LogMessage(LogCategory.Action, StatusMessage);
             return;
         }
@@ -465,18 +517,19 @@ public partial class MainWindowViewModel : ObservableObject
 
         if (_checkCount < need)
         {
-            StatusMessage = $"Fan {(target ? "ON" : "OFF")} pending: {_checkCount}/{need} checks";
-            SetFanReason($"{now} but has only held for {_checkCount}/{need} checks, so the plug was left unchanged", null);
+            StatusMessage = $"Waiting to turn the fan {(target ? "ON" : "OFF")}: check {_checkCount} of {need}";
+            _fanProgress = $"Check {_checkCount} of {need} before the fan turns {(target ? "on" : "off")}";
+            SetFanReason($"{now}, but the fan waits for {need} checks in a row ({_checkCount} so far)", null);
             _loggingService.LogMessage(LogCategory.Action, StatusMessage);
             return;
         }
 
-        StatusMessage = $"Fan {(target ? "ON" : "OFF")}: {need} checks";
+        StatusMessage = $"Fan {(target ? "ON" : "OFF")}: confirmed after {need} checks";
         _loggingService.LogMessage(LogCategory.Action, StatusMessage);
 
         if (plug1.PowerOn == target)
         {
-            SetFanReason($"{held} for {need} checks", target);
+            SetFanReason($"{held} for {need} checks in a row", target);
             return;
         }
 
@@ -485,11 +538,12 @@ public partial class MainWindowViewModel : ObservableObject
         var left = minTime - (DateTime.Now - _lastStateChange);
         if (plug1.PowerOn is not null && left > TimeSpan.Zero)
         {
-            SetFanReason($"{held} for {need} checks, but it must stay {(plug1.PowerOn == true ? "on" : "off")} for at least {minTime.TotalSeconds:0} seconds ({Math.Ceiling(left.TotalSeconds):0}s left)", null);
+            _fanProgress = $"The fan switched recently: waiting {Math.Ceiling(left.TotalSeconds):0} more seconds before it can turn {(target ? "on" : "off")}";
+            SetFanReason($"{held} for {need} checks in a row, but the fan switched recently and will wait {Math.Ceiling(left.TotalSeconds):0} more seconds before changing", null);
             return;
         }
 
-        SetFanReason($"{held} for {need} checks", target);
+        SetFanReason($"{held} for {need} checks in a row", target);
         // Allow the cloud time to report a command that just succeeded before sending again.
         if (DateTime.Now - _lastPowerSuccess >= TimeSpan.FromSeconds(10))
             (target ? plug1.TurnOnCommand : plug1.TurnOffCommand).Execute(null);
