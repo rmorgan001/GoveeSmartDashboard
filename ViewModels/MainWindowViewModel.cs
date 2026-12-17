@@ -269,6 +269,8 @@ public partial class MainWindowViewModel : ObservableObject
 
     private Task SaveSettingsAsync() => _settings.SaveAsync(Settings.ToSettings());
 
+    partial void OnFanStatementChanged(string value) => _loggingService.LogMessage(LogCategory.Action, $"Fan: {value}");
+
     private bool _fanModeLoaded;
 
     partial void OnFanModeIndexChanged(int value)
