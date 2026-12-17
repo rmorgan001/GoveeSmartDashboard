@@ -90,7 +90,7 @@
                                    Foreground="{Binding FanHeadlineColor}"
                                    Text="{Binding FanHeadline}"
                                    TextAlignment="Center" />
-                        <TextBlock FontSize="22"
+                        <TextBlock FontSize="48"
                                    Foreground="#B22222"
                                    Text="{Binding FanStatement}"
                                    TextAlignment="Center"
