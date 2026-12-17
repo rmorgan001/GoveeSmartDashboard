@@ -28,6 +28,8 @@ public partial class MainWindowViewModel : ObservableObject
     private bool OverrideOn => FanModeIndex == 1;
     private int _powerInFlight;
     private DateTime _lastPowerSuccess = DateTime.MinValue;
+    private DateTime _lastStateChange = DateTime.MinValue;   // last time the plug actually switched
+    private DateTime _lastGoodData = DateTime.Now;           // last time both temperatures were available
     private DispatcherTimer? _retryTimer;
     private string _fanReason = "the sensor data has not been collected yet";
     private bool? _fanDesired;
@@ -229,6 +231,7 @@ public partial class MainWindowViewModel : ObservableObject
         {
             await _api.SetPowerAsync(Settings.ApiKey,c,on,CancellationToken.None);
             _lastPowerSuccess = DateTime.Now;
+            if (Devices.FirstOrDefault(x=>x.Name==c.Name)?.PowerOn != on) _lastStateChange = DateTime.Now;
             Devices.FirstOrDefault(x=>x.Name==c.Name)?.SetPowerKnown(on);
             UpdateFanStatement();
             StatusMessage=$"{c.Name}: {(on ? "ON" : "OFF")}";
@@ -341,6 +344,19 @@ public partial class MainWindowViewModel : ObservableObject
         FanStatement = text;
     }
 
+    // Failsafe: if sensor data has been unavailable too long, turn the fan off rather than leave it running blind.
+    private bool TryFailsafe(DeviceCardViewModel? plug, string cause)
+    {
+        var minutes = Math.Max(1, Settings.SensorLossMinutes);
+        if (DateTime.Now - _lastGoodData < TimeSpan.FromMinutes(minutes)) return false;
+        SetFanReason($"{cause} for over {minutes} minutes, so the fan is being turned off", false);
+        StatusMessage = $"No sensor data for over {minutes} minutes: fan OFF";
+        _loggingService.LogMessage(LogCategory.Warning, StatusMessage);
+        if (plug is not null && plug.PowerOn != false && DateTime.Now - _lastPowerSuccess >= TimeSpan.FromSeconds(10))
+            plug.TurnOffCommand.Execute(null);
+        return true;
+    }
+
     private void RunActionChecks()
     {
         try
@@ -364,6 +380,7 @@ public partial class MainWindowViewModel : ObservableObject
         {
             StatusMessage="Some sensors are missing ";
             ResetStreak();
+            if (TryFailsafe(plug1, "some sensors have been missing")) return;
             SetFanReason("some sensors are missing, so the plug was left unchanged", null);
             _loggingService.LogMessage(LogCategory.Warning,StatusMessage);
             return; /* log any sensors that are null */
@@ -373,6 +390,7 @@ public partial class MainWindowViewModel : ObservableObject
         {
             StatusMessage="Some sensors not online ";
             ResetStreak();
+            if (TryFailsafe(plug1, "the sensors have been offline")) return;
             SetFanReason("the sensors are not online, so the plug was left unchanged", null);
             _loggingService.LogMessage(LogCategory.Warning,StatusMessage);
             return; /* log any sensors that are not online */
@@ -386,32 +404,57 @@ public partial class MainWindowViewModel : ObservableObject
             if (lanai.TemperatureF == null) missing.Add(lanai.Name);
             var what = missing.Count == 1 ? $"{missing[0]} temperature is" : $"{string.Join(" and ", missing)} temperatures are";
             StatusMessage=$"{what} missing";
+            if (TryFailsafe(plug1, $"the {string.Join(" and ", missing)} {(missing.Count == 1 ? "temperature has" : "temperatures have")} been missing")) return;
             SetFanReason($"the {what} missing, so the plug was left unchanged", null);
             _loggingService.LogMessage(LogCategory.Warning,StatusMessage);
             return; /* log temp data is missing from sensor */
         }
 
-        // Decide what the fan should be doing, then require HighTempContCnt consecutive checks
-        // agreeing on the same target (on OR off) before changing the plug.
+        _lastGoodData = DateTime.Now;
+
+        // Decide what the fan should be doing. There is a gap (TempHysteresis) between the on and off
+        // thresholds so the fan doesn't flap; inside the gap the current state is simply kept.
+        // Then require HighTempContCnt consecutive checks agreeing on the same target before switching.
+        var gap = Math.Max(0, Settings.TempHysteresis);
+        var offAbove = Settings.HighTempLimit + gap;
+        var onAbove = Settings.LowTempLimit + gap;
         bool target;
         string now, held;
+        string? hold = null;
         if (inside.TemperatureF <= Settings.LowTempLimit)
         {
             target = false;
             now = $"the {inside.Name} temp of {inside.TemperatureF:F1}° is at or below {Settings.LowTempLimit}°";
             held = $"the {inside.Name} temp of {inside.TemperatureF:F1}° has been at or below {Settings.LowTempLimit}°";
         }
-        else if (lanai.TemperatureF >= Settings.HighTempLimit)
+        else if (lanai.TemperatureF >= offAbove)
         {
             target = false;
-            now = $"the {lanai.Name} temp of {lanai.TemperatureF:F1}° is at or above {Settings.HighTempLimit}°";
-            held = $"the {lanai.Name} temp of {lanai.TemperatureF:F1}° has been at or above {Settings.HighTempLimit}°";
+            now = $"the {lanai.Name} temp of {lanai.TemperatureF:F1}° is at or above {offAbove:0.##}°";
+            held = $"the {lanai.Name} temp of {lanai.TemperatureF:F1}° has been at or above {offAbove:0.##}°";
         }
-        else
+        else if (lanai.TemperatureF < Settings.HighTempLimit)
         {
             target = true;
             now = $"the {lanai.Name} temp of {lanai.TemperatureF:F1}° is below {Settings.HighTempLimit}°";
             held = $"the {lanai.Name} temp of {lanai.TemperatureF:F1}° has been below {Settings.HighTempLimit}°";
+            if (inside.TemperatureF <= onAbove && plug1.PowerOn != true)
+                hold = $"the {inside.Name} temp of {inside.TemperatureF:F1}° has not risen above {onAbove:0.##}° yet";
+        }
+        else
+        {
+            target = false;
+            now = held = "";
+            hold = $"the {lanai.Name} temp of {lanai.TemperatureF:F1}° is between {Settings.HighTempLimit}° and {offAbove:0.##}°";
+        }
+
+        if (hold is not null)
+        {
+            ResetStreak();
+            StatusMessage = "Holding current fan state";
+            SetFanReason($"{hold}, so the plug was left unchanged", null);
+            _loggingService.LogMessage(LogCategory.Action, StatusMessage);
+            return;
         }
 
         if (_checkTarget != target) { _checkTarget = target; _checkCount = 0; }
@@ -427,10 +470,26 @@ public partial class MainWindowViewModel : ObservableObject
         }
 
         StatusMessage = $"Fan {(target ? "ON" : "OFF")}: {need} checks";
-        SetFanReason($"{held} for {need} checks", target);
         _loggingService.LogMessage(LogCategory.Action, StatusMessage);
-        // Only send when the plug differs; allow the cloud time to report a command that just succeeded.
-        if (plug1.PowerOn != target && DateTime.Now - _lastPowerSuccess >= TimeSpan.FromSeconds(10))
+
+        if (plug1.PowerOn == target)
+        {
+            SetFanReason($"{held} for {need} checks", target);
+            return;
+        }
+
+        // The plug needs to change. Respect the minimum on/off time after the last switch.
+        var minTime = TimeSpan.FromSeconds(Math.Max(0, Settings.MinStateSeconds));
+        var left = minTime - (DateTime.Now - _lastStateChange);
+        if (plug1.PowerOn is not null && left > TimeSpan.Zero)
+        {
+            SetFanReason($"{held} for {need} checks, but it must stay {(plug1.PowerOn == true ? "on" : "off")} for at least {minTime.TotalSeconds:0} seconds ({Math.Ceiling(left.TotalSeconds):0}s left)", null);
+            return;
+        }
+
+        SetFanReason($"{held} for {need} checks", target);
+        // Allow the cloud time to report a command that just succeeded before sending again.
+        if (DateTime.Now - _lastPowerSuccess >= TimeSpan.FromSeconds(10))
             (target ? plug1.TurnOnCommand : plug1.TurnOffCommand).Execute(null);
         }
         catch (Exception ex)

@@ -75,7 +75,7 @@
                     <TextBlock MaxWidth="600"
                                FontSize="48"
                                FontWeight="Bold"
-                               Foreground="Red"
+                               Foreground="#B22222"
                                Text="{Binding FanStatement}"
                                TextAlignment="Center"
                                TextWrapping="Wrap" />
@@ -223,7 +223,7 @@
                     </Border>
                     <Border Background="DarkSlateGray" Classes="card">
                         <StackPanel>
-                            <Grid ColumnDefinitions="*,150" RowDefinitions="*,*,*,*,*,*">
+                            <Grid ColumnDefinitions="*,150" RowDefinitions="*,*,*,*,*,*,*,*">
                                 <TextBlock Grid.Row="0"
                                            Grid.Column="0"
                                            VerticalAlignment="Center"
@@ -280,6 +280,39 @@
                                                Maximum="10"
                                                Minimum="1"
                                                Value="{Binding Settings.HighTempContCnt, StringFormat=\{0:F1\}}" />
+                                <TextBlock Grid.Row="5"
+                                           Grid.Column="0"
+                                           VerticalAlignment="Center"
+                                           FontWeight="DemiBold"
+                                           Foreground="#8B949E"
+                                           Text="Gap between On/Off (°F)" />
+                                <NumericUpDown Grid.Row="5"
+                                               Grid.Column="1"
+                                               Maximum="20"
+                                               Minimum="0"
+                                               Value="{Binding Settings.TempHysteresis, StringFormat=\{0:F1\}}" />
+                                <TextBlock Grid.Row="6"
+                                           Grid.Column="0"
+                                           VerticalAlignment="Center"
+                                           FontWeight="DemiBold"
+                                           Foreground="#8B949E"
+                                           Text="Min On/Off Time (seconds)" />
+                                <NumericUpDown Grid.Row="6"
+                                               Grid.Column="1"
+                                               Maximum="3600"
+                                               Minimum="0"
+                                               Value="{Binding Settings.MinStateSeconds}" />
+                                <TextBlock Grid.Row="7"
+                                           Grid.Column="0"
+                                           VerticalAlignment="Center"
+                                           FontWeight="DemiBold"
+                                           Foreground="#8B949E"
+                                           Text="No Sensor Data Failsafe (minutes)" />
+                                <NumericUpDown Grid.Row="7"
+                                               Grid.Column="1"
+                                               Maximum="120"
+                                               Minimum="1"
+                                               Value="{Binding Settings.SensorLossMinutes}" />
                             </Grid>
                         </StackPanel>
                     </Border>

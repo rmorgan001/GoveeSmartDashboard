@@ -10,6 +10,12 @@ public sealed class AppSettings
     public int HighTempContCnt { get; set; } = 1;
     /// <summary>Fan mode: 0 = Auto, 1 = On, 2 = Off.</summary>
     public int FanMode { get; set; } = 0;
+    /// <summary>Degrees F of gap between the on and off thresholds, to stop the fan flapping.</summary>
+    public double TempHysteresis { get; set; } = 2.0;
+    /// <summary>Minimum seconds the fan stays on or off after an automatic change.</summary>
+    public int MinStateSeconds { get; set; } = 180;
+    /// <summary>Minutes without sensor data before the fan is turned off as a failsafe.</summary>
+    public int SensorLossMinutes { get; set; } = 10;
 
     public List<ConfiguredDeviceData> Devices { get; set; } =
     [
