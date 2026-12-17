@@ -75,7 +75,7 @@
                     <TextBlock MaxWidth="600"
                                FontSize="48"
                                FontWeight="Bold"
-                               Foreground="DarkSlateGray"
+                               Foreground="Red"
                                Text="{Binding FanStatement}"
                                TextAlignment="Center"
                                TextWrapping="Wrap" />

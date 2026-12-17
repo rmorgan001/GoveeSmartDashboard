@@ -17,7 +17,9 @@ public partial class MainWindowViewModel : ObservableObject
     private readonly GoVeeBleService _ble;
     private CancellationTokenSource? _pollCts;
 
-    private int _highTempChecks = 1;
+    private bool? _checkTarget;
+    private int _checkCount;
+    private void ResetStreak() { _checkTarget = null; _checkCount = 0; }
 
     [ObservableProperty] public partial string FanStatement { get; set; } = "The fan's state is currently unknown because no data has been collected yet";
     // 0 = Auto, 1 = On, 2 = Off
@@ -349,7 +351,7 @@ public partial class MainWindowViewModel : ObservableObject
 
         if (IsOverride)
         {
-            _highTempChecks = 1; // streak broken
+            ResetStreak();
             // Manual override: skip automatic control, just keep the plug matching the switch.
             if (plug1 is not null && plug1.PowerOn != OverrideOn)
                 (OverrideOn ? plug1.TurnOnCommand : plug1.TurnOffCommand).Execute(null);
@@ -361,7 +363,7 @@ public partial class MainWindowViewModel : ObservableObject
         if (plug1 == null || inside == null || lanai == null)
         {
             StatusMessage="Some sensors are missing ";
-            _highTempChecks = 1; // streak broken
+            ResetStreak();
             SetFanReason("some sensors are missing, so the plug was left unchanged", null);
             _loggingService.LogMessage(LogCategory.Warning,StatusMessage);
             return; /* log any sensors that are null */
@@ -370,7 +372,7 @@ public partial class MainWindowViewModel : ObservableObject
         if (plug1 is { Online: false } && inside is { Online: false } && lanai is { Online: false })
         {
             StatusMessage="Some sensors not online ";
-            _highTempChecks = 1; // streak broken
+            ResetStreak();
             SetFanReason("the sensors are not online, so the plug was left unchanged", null);
             _loggingService.LogMessage(LogCategory.Warning,StatusMessage);
             return; /* log any sensors that are not online */
@@ -378,7 +380,7 @@ public partial class MainWindowViewModel : ObservableObject
 
         if (inside.TemperatureF == null || lanai.TemperatureF == null)
         {
-            _highTempChecks = 1; // streak broken
+            ResetStreak();
             var missing = new List<string>();
             if (inside.TemperatureF == null) missing.Add(inside.Name);
             if (lanai.TemperatureF == null) missing.Add(lanai.Name);
@@ -389,50 +391,47 @@ public partial class MainWindowViewModel : ObservableObject
             return; /* log temp data is missing from sensor */
         }
 
-        if (inside.TemperatureF <= Settings.LowTempLimit) { 
-            _highTempChecks = 1; // streak broken
-            StatusMessage=$"{inside.Name}: {inside.TemperatureF} <= {Settings.LowTempLimit} = Off";
-            SetFanReason($"the {inside.Name} temp of {inside.TemperatureF:F1}° is at or below {Settings.LowTempLimit}°", false);
-            _loggingService.LogMessage(LogCategory.Action,StatusMessage);
-            plug1.TurnOffCommand.Execute(null); /* log temp is below inside limit */ 
-            return; }
-
-        // Checks if the outside temp is lower than the inside temp to turn on the plug
-        // This check to happens # of (HighTempContCnt) times to activate
-        if (lanai.TemperatureF < Settings.HighTempLimit)
+        // Decide what the fan should be doing, then require HighTempContCnt consecutive checks
+        // agreeing on the same target (on OR off) before changing the plug.
+        bool target;
+        string now, held;
+        if (inside.TemperatureF <= Settings.LowTempLimit)
         {
-            if (_highTempChecks >= Settings.HighTempContCnt)
-            {
-                StatusMessage=$"{lanai.Name}: {lanai.TemperatureF} count: {_highTempChecks}";
-                SetFanReason($"the {lanai.Name} temp of {lanai.TemperatureF:F1}° has been below {Settings.HighTempLimit}° for {Settings.HighTempContCnt} checks", true);
-                _highTempChecks = 1;
-                plug1.TurnOnCommand.Execute(null); /* log temp is above lanai limit */
-            }
-            else
-            {
-                StatusMessage=$"{lanai.Name}: {lanai.TemperatureF} < {Settings.HighTempLimit} count: {_highTempChecks}";
-                SetFanReason($"the {lanai.Name} temp of {lanai.TemperatureF:F1}° is below {Settings.HighTempLimit}° but has only held for {_highTempChecks}/{Settings.HighTempContCnt} checks, so the plug was left unchanged", null);
-                _highTempChecks++;
-            }
+            target = false;
+            now = $"the {inside.Name} temp of {inside.TemperatureF:F1}° is at or below {Settings.LowTempLimit}°";
+            held = $"the {inside.Name} temp of {inside.TemperatureF:F1}° has been at or below {Settings.LowTempLimit}°";
+        }
+        else if (lanai.TemperatureF >= Settings.HighTempLimit)
+        {
+            target = false;
+            now = $"the {lanai.Name} temp of {lanai.TemperatureF:F1}° is at or above {Settings.HighTempLimit}°";
+            held = $"the {lanai.Name} temp of {lanai.TemperatureF:F1}° has been at or above {Settings.HighTempLimit}°";
+        }
+        else
+        {
+            target = true;
+            now = $"the {lanai.Name} temp of {lanai.TemperatureF:F1}° is below {Settings.HighTempLimit}°";
+            held = $"the {lanai.Name} temp of {lanai.TemperatureF:F1}° has been below {Settings.HighTempLimit}°";
+        }
 
-            _loggingService.LogMessage(LogCategory.Action,StatusMessage);
+        if (_checkTarget != target) { _checkTarget = target; _checkCount = 0; }
+        var need = Math.Max(1, Settings.HighTempContCnt);
+        _checkCount = Math.Min(_checkCount + 1, need);
+
+        if (_checkCount < need)
+        {
+            StatusMessage = $"Fan {(target ? "ON" : "OFF")} pending: {_checkCount}/{need} checks";
+            SetFanReason($"{now} but has only held for {_checkCount}/{need} checks, so the plug was left unchanged", null);
+            _loggingService.LogMessage(LogCategory.Action, StatusMessage);
             return;
         }
 
-        if (lanai.TemperatureF >= Settings.HighTempLimit)
-        {
-            _highTempChecks = 1; // streak broken
-            StatusMessage=$"{lanai.Name}: {lanai.TemperatureF} >= {Settings.HighTempLimit}  = Off";
-            SetFanReason($"the {lanai.Name} temp of {lanai.TemperatureF:F1}° is at or above {Settings.HighTempLimit}°", false);
-            _loggingService.LogMessage(LogCategory.Action,StatusMessage);
-            plug1.TurnOffCommand.Execute(null); /* log temp is above lanai limit */
-            return;
-        }
-        
-        StatusMessage="All checks passed no actions ";
-        _loggingService.LogMessage(LogCategory.Action,StatusMessage);
-
-        
+        StatusMessage = $"Fan {(target ? "ON" : "OFF")}: {need} checks";
+        SetFanReason($"{held} for {need} checks", target);
+        _loggingService.LogMessage(LogCategory.Action, StatusMessage);
+        // Only send when the plug differs; allow the cloud time to report a command that just succeeded.
+        if (plug1.PowerOn != target && DateTime.Now - _lastPowerSuccess >= TimeSpan.FromSeconds(10))
+            (target ? plug1.TurnOnCommand : plug1.TurnOffCommand).Execute(null);
         }
         catch (Exception ex)
         {
