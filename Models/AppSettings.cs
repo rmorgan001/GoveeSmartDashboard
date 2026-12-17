@@ -1,5 +1,3 @@
-using CommunityToolkit.Mvvm.ComponentModel;
-
 namespace GoVeeSmartDashboard.Models;
 
 public sealed class AppSettings
@@ -9,6 +7,9 @@ public sealed class AppSettings
     public double LowTempLimit { get; set; } =  60.0;
     public double HighTempLimit { get; set; } = 75.0;
     public bool IsPolling { get; set; } = true;
+    public int HighTempContCnt { get; set; } = 1;
+    /// <summary>Fan mode: 0 = Auto, 1 = On, 2 = Off.</summary>
+    public int FanMode { get; set; } = 0;
 
     public List<ConfiguredDeviceData> Devices { get; set; } =
     [

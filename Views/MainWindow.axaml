@@ -1,9 +1,11 @@
-<Window x:Class="GoVeeSmartDashboard.Views.MainWindow"
+﻿<Window x:Class="GoVeeSmartDashboard.Views.MainWindow"
         xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:models="using:GoVeeSmartDashboard.Models"
         xmlns:views11="clr-namespace:GoVeeSmartDashboard.Views"
         xmlns:vm="using:GoVeeSmartDashboard.ViewModels"
+        xmlns:collections="clr-namespace:Avalonia.Collections;assembly=Avalonia.Base"
+        xmlns:sys="clr-namespace:System;assembly=System.Runtime"
         Title="GoVee Smart Dashboard"
         Width="680"
         Height="650">
@@ -15,7 +17,7 @@
             </Style>
         </TabControl.Styles>
         <TabItem FontWeight="Bold" Header="Main">
-            <Grid RowDefinitions="Auto,Auto,*">
+            <Grid RowDefinitions="Auto,Auto,Auto,*">
                 <DockPanel>
                     <Button Classes="primary"
                             Command="{Binding FindAndPollCommand}"
@@ -53,7 +55,36 @@
                                    Text="{Binding LastPollTime, StringFormat='Updated: {0:HH:mm:ss}'}" />
                     </Grid>
                 </Border>
-                <ScrollViewer Grid.Row="2" HorizontalAlignment="Center">
+                <StackPanel Grid.Row="2"
+                            Margin="5,8,5,0"
+                            Orientation="Horizontal"
+                            Spacing="10">
+                    <TextBlock VerticalAlignment="Center" Text="Fan:" />
+                    <ListBox SelectedIndex="{Binding FanModeIndex}">
+                        <ListBox.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" Spacing="5" />
+                            </ItemsPanelTemplate>
+                        </ListBox.ItemsPanel>
+                        <ListBoxItem Content="AUTO" />
+                        <ListBoxItem Content="ON" />
+                        <ListBoxItem Content="OFF" />
+                    </ListBox>
+                </StackPanel>
+                <Viewbox Grid.Row="3" Margin="10" StretchDirection="DownOnly">
+                    <TextBlock MaxWidth="600"
+                               FontSize="48"
+                               FontWeight="Bold"
+                               Foreground="DarkSlateGray"
+                               Text="{Binding FanStatement}"
+                               TextAlignment="Center"
+                               TextWrapping="Wrap" />
+                </Viewbox>
+            </Grid>
+        </TabItem>
+
+        <TabItem FontWeight="Bold" Header="Sensors">
+                <ScrollViewer HorizontalAlignment="Center">
                     <ItemsControl ItemsSource="{Binding Devices}">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
@@ -161,7 +192,6 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                 </ScrollViewer>
-            </Grid>
         </TabItem>
 
         <TabItem FontWeight="Bold" Header="Settings">
@@ -193,7 +223,7 @@
                     </Border>
                     <Border Background="DarkSlateGray" Classes="card">
                         <StackPanel>
-                            <Grid ColumnDefinitions="*,150" RowDefinitions="*,*,*,*">
+                            <Grid ColumnDefinitions="*,150" RowDefinitions="*,*,*,*,*,*">
                                 <TextBlock Grid.Row="0"
                                            Grid.Column="0"
                                            VerticalAlignment="Center"
@@ -239,6 +269,17 @@
                                                Maximum="100"
                                                Minimum="32"
                                                Value="{Binding Settings.HighTempLimit, StringFormat=\{0:F2\}}" />
+                                <TextBlock Grid.Row="4"
+                                           Grid.Column="0"
+                                           VerticalAlignment="Center"
+                                           FontWeight="DemiBold"
+                                           Foreground="#8B949E"
+                                           Text="# of HighTempLimit Checks" />
+                                <NumericUpDown Grid.Row="4"
+                                               Grid.Column="1"
+                                               Maximum="10"
+                                               Minimum="1"
+                                               Value="{Binding Settings.HighTempContCnt, StringFormat=\{0:F1\}}" />
                             </Grid>
                         </StackPanel>
                     </Border>
@@ -262,10 +303,13 @@
                                                          Text="{Binding Model}" />
                                                 <ComboBox Grid.Column="2"
                                                           Width="110"
-                                                          SelectedValue="{Binding TransportName}"
-                                                          SelectedValueBinding="{Binding Content}">
-                                                    <ComboBoxItem Content="REST" />
-                                                    <ComboBoxItem Content="Bluetooth" />
+                                                          SelectedValue="{Binding TransportName}">
+                                                    <ComboBox.ItemsSource>
+                                                        <collections:AvaloniaList x:TypeArguments="sys:String">
+                                                            <sys:String>REST</sys:String>
+                                                            <sys:String>Bluetooth</sys:String>
+                                                        </collections:AvaloniaList>
+                                                    </ComboBox.ItemsSource>
                                                 </ComboBox>
                                                 <TextBox Grid.Column="3"
                                                          PlaceholderText="Device ID / BLE address"
@@ -325,7 +369,7 @@
                 <Border Grid.Row="3"
                         BorderThickness="1"
                         CornerRadius="6">
-                    <ListBox ItemsSource="{Binding Entries}">
+                    <ListBox ItemsSource="{Binding  Entries}">
                         <ListBox.Styles>
                             <Style Selector="ListBoxItem">
                                 <Setter Property="MinHeight" Value="0" />

@@ -9,15 +9,17 @@ public partial class SettingsViewModel(Func<Task> save) : ObservableObject
 {
     [ObservableProperty] public partial string ApiKey { get; set; } = "";
     [ObservableProperty] public partial int PollingIntervalSeconds { get; set; } = 15;
-    [ObservableProperty] public partial  double LowTempLimit { get; set; } = 60.0;
-    [ObservableProperty] public partial  double HighTempLimit { get; set; } = 75.0;
-    [ObservableProperty] public partial  bool IsPolling { get; set; } = true;
+    [ObservableProperty] public partial double LowTempLimit { get; set; } = 60.0;
+    [ObservableProperty] public partial double HighTempLimit { get; set; } = 75.0;
+    [ObservableProperty] public partial bool IsPolling { get; set; } = true;
+    [ObservableProperty] public partial int HighTempContCnt { get; set; } = 1;
+    [ObservableProperty] public partial int FanMode { get; set; }
 
     public ObservableCollection<ConfiguredDevice> Devices { get; } = [];
-
     public void Load(AppSettings s)
     {
-        ApiKey=s.ApiKey; PollingIntervalSeconds=s.PollingIntervalSeconds; LowTempLimit=s.LowTempLimit; HighTempLimit=s.HighTempLimit; IsPolling=s.IsPolling; Devices.Clear();
+        ApiKey=s.ApiKey; PollingIntervalSeconds=s.PollingIntervalSeconds; LowTempLimit=s.LowTempLimit; HighTempLimit=s.HighTempLimit; IsPolling=s.IsPolling;
+        HighTempContCnt=s.HighTempContCnt; FanMode=Math.Clamp(s.FanMode,0,2); Devices.Clear();
         foreach (var d in s.Devices)
             Devices.Add(new ConfiguredDevice { Name=d.Name, Model=d.Model, Transport=d.Transport, DeviceId=d.DeviceId, Enabled=d.Enabled });
     }
@@ -35,8 +37,7 @@ public partial class SettingsViewModel(Func<Task> save) : ObservableObject
 
     public AppSettings ToSettings() => new()
     {
-        ApiKey=ApiKey.Trim(), PollingIntervalSeconds=Math.Clamp(PollingIntervalSeconds,2,300), LowTempLimit=Math.Round(LowTempLimit, 2), HighTempLimit=Math.Round(HighTempLimit, 2), IsPolling=IsPolling,
-        Devices=
+        ApiKey=ApiKey.Trim(), PollingIntervalSeconds=Math.Clamp(PollingIntervalSeconds,2,300), LowTempLimit=Math.Round(LowTempLimit, 2), HighTempLimit=Math.Round(HighTempLimit, 2), IsPolling=IsPolling, HighTempContCnt=HighTempContCnt, FanMode=FanMode, Devices=
         [
             .. Devices.Select(d => new ConfiguredDeviceData
             {
