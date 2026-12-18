@@ -2,12 +2,26 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GoVeeSmartDashboard.Models;
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using System.ComponentModel;
 
 namespace GoVeeSmartDashboard.ViewModels;
 
-public partial class SettingsViewModel(Func<Task> save) : ObservableObject
+public partial class SettingsViewModel : ObservableObject
 {
+    private readonly Func<Task> _save;
+    private readonly Action? _rulesChanged;
+    private CancellationTokenSource? _autoSave;
+    private bool _rulesDirty;
+
+    // rulesChanged runs once edits to the temperature rules settle, so the fan decision and its explanation use the new values.
+    public SettingsViewModel(Func<Task> save, Action? rulesChanged = null)
+    {
+        _save = save;
+        _rulesChanged = rulesChanged;
+        Devices.CollectionChanged += OnDevicesChanged;
+    }
+
     [ObservableProperty] public partial string ApiKey { get; set; } = "";
     [ObservableProperty] public partial int PollingIntervalSeconds { get; set; } = 15;
     [ObservableProperty] public partial double LowTempLimit { get; set; } = 60.0;
@@ -29,8 +43,50 @@ public partial class SettingsViewModel(Func<Task> save) : ObservableObject
     {
         base.OnPropertyChanged(e);
         if (e.PropertyName is nameof(SaveStatus) or nameof(Warnings)) return;
-        if (!_loading && SaveStatus.StartsWith("Saved")) SaveStatus = "";
+        if (e.PropertyName is nameof(LowTempLimit) or nameof(HighTempLimit) or nameof(TempHysteresis) or nameof(HighTempContCnt))
+            _rulesDirty = true;
         Validate();
+        QueueAutoSave();
+    }
+
+    private void OnDevicesChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (e.OldItems is not null)
+            foreach (ConfiguredDevice d in e.OldItems) d.PropertyChanged -= OnDeviceChanged;
+        if (e.NewItems is not null)
+            foreach (ConfiguredDevice d in e.NewItems) d.PropertyChanged += OnDeviceChanged;
+        if (_loading) return;
+        Validate();
+        QueueAutoSave();
+    }
+
+    private void OnDeviceChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (_loading) return;
+        Validate();
+        QueueAutoSave();
+    }
+
+    // Settings are written shortly after the last edit, so typing a number doesn't save every keystroke.
+    private void QueueAutoSave()
+    {
+        if (_loading) return;
+        _autoSave?.Cancel();
+        var cts = _autoSave = new CancellationTokenSource();
+        _ = AutoSaveAsync(cts.Token);
+    }
+
+    private async Task AutoSaveAsync(CancellationToken ct)
+    {
+        try
+        {
+            await Task.Delay(600, ct);
+            if (_rulesDirty) { _rulesDirty = false; _rulesChanged?.Invoke(); }
+            await _save();
+            SaveStatus = $"Saved ✓ {DateTime.Now:HH:mm:ss}";
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { SaveStatus = $"Couldn't save: {ex.Message}"; }
     }
 
     // Gentle warnings about values that are legal but probably not what you want.
@@ -61,20 +117,11 @@ public partial class SettingsViewModel(Func<Task> save) : ObservableObject
         Validate();
     }
 
-    [RelayCommand] private async Task AddDeviceAsync()
-    {
+    [RelayCommand] private void AddDevice() =>
         Devices.Add(new ConfiguredDevice { Name="New Device", Model="H5110", Transport=DeviceTransport.Bluetooth });
-        await save();
-    }
-    [RelayCommand] private async Task RemoveDeviceAsync(ConfiguredDevice? d)
+    [RelayCommand] private void RemoveDevice(ConfiguredDevice? d)
     {
-        if (d is null) return; Devices.Remove(d); await save();
-    }
-    [RelayCommand] private async Task SaveAsync()
-    {
-        Validate();
-        try { await save(); SaveStatus = $"Saved ✓ {DateTime.Now:HH:mm:ss}"; }
-        catch (Exception ex) { SaveStatus = $"Couldn't save: {ex.Message}"; }
+        if (d is not null) Devices.Remove(d);
     }
 
     // Resets the tuning values only; your API key, devices and fan mode are left alone.
@@ -84,7 +131,7 @@ public partial class SettingsViewModel(Func<Task> save) : ObservableObject
         PollingIntervalSeconds = d.PollingIntervalSeconds; LowTempLimit = d.LowTempLimit; HighTempLimit = d.HighTempLimit;
         HighTempContCnt = d.HighTempContCnt; TempHysteresis = d.TempHysteresis; MinStateSeconds = d.MinStateSeconds;
         SensorLossMinutes = d.SensorLossMinutes;
-        SaveStatus = "Defaults restored. Press Save Settings to keep them.";
+        SaveStatus = "Defaults restored.";
     }
 
     public AppSettings ToSettings() => new()

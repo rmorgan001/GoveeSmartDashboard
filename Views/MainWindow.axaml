@@ -947,9 +947,6 @@
                                         Content="Add Device"
                                         Foreground="Gold" />
                                 <Button Classes="primary"
-                                        Command="{Binding Settings.SaveCommand}"
-                                        Content="Save Settings" />
-                                <Button Classes="primary"
                                         Command="{Binding Settings.RestoreDefaultsCommand}"
                                         Content="Restore Defaults"
                                         ToolTip.Tip="Put the check, temperature and timing values back to their defaults. Your API key and devices are not changed." />

@@ -97,7 +97,7 @@ public partial class MainWindowViewModel : ObservableObject
     public MainWindowViewModel(SettingsService settings, GoVeeApiClient api, GoVeeBleService ble, LoggingService loggingService)
     {
         _settings=settings; _api=api; _ble = ble; _loggingService = loggingService;
-        Settings=new SettingsViewModel(SaveSettingsAsync);
+        Settings=new SettingsViewModel(SaveSettingsAsync, ReapplyRules);
         LogFilePath = _loggingService.LogFilePath;
         LogToFile = _loggingService.LogToFile;
         _loggingService.FilePathChanged += (_, path) => Dispatcher.UIThread.Post(() => LogFilePath = path);
@@ -640,6 +640,13 @@ public partial class MainWindowViewModel : ObservableObject
         if (plug is not null && plug.PowerOn != false && DateTime.Now - _lastPowerSuccess >= TimeSpan.FromSeconds(10))
             plug.TurnOffCommand.Execute(null);
         return true;
+    }
+
+    // The temperature rules were edited: start the consecutive-check count afresh and re-decide with the new values now.
+    private void ReapplyRules()
+    {
+        ResetStreak();
+        RunActionChecks();
     }
 
     private void RunActionChecks()

@@ -29,7 +29,7 @@ Run a fan from the weather on your lanai. This Windows app reads two GoVee tempe
 ## Get started
 1. Download the latest zip from the [Releases page](../../releases) and unzip it anywhere.
 2. Run `GoVeeSmartDashboard.exe`.
-3. Open the **Settings** tab, paste your API key and press **Save Settings**.
+3. Open the **Settings** tab, paste your API key. Settings save automatically.
 4. Press **Find / Refresh Devices** (top right). Your plug and sensors should appear within a minute.
 
 **Getting an API key:** request one in the GoVee Home app (usually under Settings, About Us, Apply for API Key) or at [developer.govee.com](https://developer.govee.com). GoVee emails it to you.
