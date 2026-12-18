@@ -1,11 +1,12 @@
 using System.Runtime.InteropServices.WindowsRuntime;
 using Windows.Devices.Bluetooth.Advertisement;
+using GoVeeSmartDashboard.Models;
 
 namespace GoVeeSmartDashboard.Services;
 
 public sealed class GoVeeBleService
 {
-    private readonly Dictionary<ulong, BleReading> _latest = new();
+    private readonly Dictionary<ulong, BleReading> _latest = [];
     private readonly Lock _gate = new();
 
     public async Task<IReadOnlyList<BleReading>> ScanAsync(TimeSpan duration, LoggingService loggingService, CancellationToken ct)
@@ -22,21 +23,23 @@ public sealed class GoVeeBleService
                 {
                     var bytes = section.Data.ToArray();
                     if (bytes.Length < 6) continue;
-                    var decoded = Decode(bytes, 2);
-                    if (decoded.error || decoded.temp < -40 || decoded.temp > 100) continue;
-                    lock (_gate)
+                    var (temp, humidity, battery, error) = Decode(bytes, 2);
+                    if (error || temp < -40 || temp > 100) continue;
+                                lock (_gate)
                         _latest[args.BluetoothAddress] = new BleReading
                         {
                             BluetoothAddress = FormatAddress(args.BluetoothAddress),
-                            LocalName = name, TemperatureC = decoded.temp,
-                            Humidity = decoded.humidity, BatteryPercent = decoded.battery,
+                            LocalName = name,
+                            TemperatureC = temp,
+                            Humidity = humidity,
+                            BatteryPercent = battery,
                             LastSeen = DateTimeOffset.Now
                         };
                 }
             }
             catch (Exception ex)
             {
-                loggingService.LogMessage("E| " + ex.Message);
+                loggingService.LogMessage(LogCategory.Error,ex.Message);
             }
         }
 
@@ -48,7 +51,6 @@ public sealed class GoVeeBleService
 
         lock (_gate) return [.. _latest.Values];
     }
-
     private static (double temp, double humidity, int battery, bool error) Decode(byte[] b, int o)
     {
         if (b.Length < o + 4) return (0, 0, 0, true);
@@ -59,10 +61,9 @@ public sealed class GoVeeBleService
         if (negative) temp = -temp;
         return (temp, (magnitude % 1000) / 10.0, b[o + 3] & 0x7F, (b[o + 3] & 0x80) != 0);
     }
-
     private static string FormatAddress(ulong a) =>
         string.Join(":", Enumerable.Range(0, 6).Select(i => ((a >> (8 * (5 - i))) & 255).ToString("X2")));
-
+    
     public sealed class BleReading
     {
         public string BluetoothAddress { get; init; } = "";

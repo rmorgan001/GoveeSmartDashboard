@@ -7,10 +7,10 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
-    <ApplicationIcon>icons8-govee-home-48.ico</ApplicationIcon>
+    <ApplicationIcon>Resources\icons8-govee-home-48.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
-    <Content Include="icons8-govee-home-48.ico" />
+    <Content Include="Resources\icons8-govee-home-48.ico" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="12.1.4" />

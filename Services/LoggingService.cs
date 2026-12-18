@@ -4,7 +4,6 @@ using System.Collections.ObjectModel;
 
 namespace GoVeeSmartDashboard.Services;
 
-/// <summary>Shared UI/file logger with daily noon-to-noon file rollover.</summary>
 public sealed class LoggingService : IDisposable
 {
     private readonly SemaphoreSlim _fileLock = new(1, 1);
@@ -39,12 +38,11 @@ public sealed class LoggingService : IDisposable
         }
         else
         {
-            LogMessage($"Missing: {_defaultDirectory}");
+            LogMessage( LogCategory.Error, $"Missing: {_defaultDirectory}");
         }
     }
 
     public string LogFilePath { get; private set; }
-
     public bool LogToFile
     {
         get { lock (_sync) return field; }
@@ -70,16 +68,14 @@ public sealed class LoggingService : IDisposable
         CloseWriterAsync().GetAwaiter().GetResult();
         FilePathChanged?.Invoke(this, fullPath);
     }
-
-    public void LogMessage(string message)
+    public void LogMessage(LogCategory category, string message)
     {
         LogNumber++;
         var now = DateTimeOffset.Now;
-        var entry = new LogEntry(LogNumber, now, message);
+        var entry = new LogEntry(LogNumber, now, category, message);
         Entries.Add(entry);
         LogAsync(entry).GetAwaiter().GetResult();
     }
-
     public async Task LogAsync(LogEntry entry, CancellationToken cancellationToken = default)
     {
         if (_disposed) return;
@@ -98,9 +94,7 @@ public sealed class LoggingService : IDisposable
         }
         finally { _fileLock.Release(); }
     }
-
     public void ClearVisibleLog() => Dispatcher.UIThread.Post(Entries.Clear);
-
     private string GetEffectiveFilePath()
     {
         lock (_sync)
@@ -111,7 +105,6 @@ public sealed class LoggingService : IDisposable
             return Path.Combine(directory, $"{stem}_{extension}");
         }
     }
-
     private async Task EnsureWriterAsync(string targetPath, CancellationToken cancellationToken)
     {
         if (string.Equals(_activeFilePath, targetPath, StringComparison.OrdinalIgnoreCase) && _writer is not null)
@@ -131,7 +124,6 @@ public sealed class LoggingService : IDisposable
         _activeFilePath = targetPath;
         cancellationToken.ThrowIfCancellationRequested();
     }
-
     private async Task CloseWriterAsync()
     {
         await _fileLock.WaitAsync();
@@ -142,7 +134,6 @@ public sealed class LoggingService : IDisposable
         }
         finally { _fileLock.Release(); }
     }
-
     public void Dispose()
     {
         if (_disposed) return;

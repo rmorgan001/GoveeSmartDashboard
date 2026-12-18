@@ -9,7 +9,6 @@ namespace GoVeeSmartDashboard.Services;
 public sealed class GoVeeApiClient
 {
     private readonly HttpClient _http = new() { BaseAddress = new Uri("https://openapi.api.GoVee.com") };
-
     public async Task<IReadOnlyList<GoVeeRestDevice>> GetDevicesAsync(string apiKey, CancellationToken ct)
     {
         using var req = new HttpRequestMessage(HttpMethod.Get, "/router/api/v1/user/devices");
@@ -34,7 +33,6 @@ public sealed class GoVeeApiClient
         }
         return list;
     }
-
     public async Task<DeviceSnapshot> GetStateAsync(string apiKey, ConfiguredDevice config, CancellationToken ct)
     {
         var payload = new { requestId = Guid.NewGuid().ToString(), payload = new { sku = config.Model, device = config.DeviceId } };
@@ -61,7 +59,6 @@ public sealed class GoVeeApiClient
             PowerOn=power, Transport="REST", Detail="Smart Plug", Timestamp=DateTimeOffset.Now
         };
     }
-
     public async Task SetPowerAsync(string apiKey, ConfiguredDevice config, bool on, CancellationToken ct)
     {
         var payload = new
