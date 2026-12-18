@@ -2,7 +2,22 @@
 
 Run a fan from the weather on your lanai. This Windows app reads two GoVee temperature sensors, one inside and one outside, and turns a GoVee smart plug on and off for you. When it is cooler outside than your limit, the fan runs. When it is not, it stops.
 
-<!-- Screenshots go here -->
+## Screenshots
+**Main**: the fan's state and why, the AUTO / ON / OFF buttons, a gauge and a bar chart of today's readings for each sensor, and a countdown to the next check.
+
+![Main tab](docs/images/main.png)
+
+**Sensors**: every device with its latest readings.
+
+![Sensors tab](docs/images/sensors.png)
+
+**History**: when the fan switched and what caused it.
+
+![History tab](docs/images/history.png)
+
+**Settings**: your API key (hidden) and the rules the fan follows.
+
+![Settings tab](docs/images/settings.png)
 
 ## What you need
 - A Windows 10 or 11 PC with Bluetooth
