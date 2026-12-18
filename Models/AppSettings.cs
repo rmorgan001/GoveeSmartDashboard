@@ -10,6 +10,9 @@ public sealed class AppSettings
     public int HighTempContCnt { get; set; } = 1;
     /// <summary>Fan mode: 0 = Auto, 1 = On, 2 = Off.</summary>
     public int FanMode { get; set; } = 0;
+    /// <summary>Last window size, restored on start. 0 = use the default size.</summary>
+    public double WindowWidth { get; set; }
+    public double WindowHeight { get; set; }
     /// <summary>Degrees F of gap between the on and off thresholds, to stop the fan flapping.</summary>
     public double TempHysteresis { get; set; } = 2.0;
     /// <summary>Minimum seconds the fan stays on or off after an automatic change.</summary>

@@ -555,6 +555,15 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
+    // Remembers the window size so the app opens the same size next time.
+    public void SaveWindowSize(double width, double height)
+    {
+        Settings.WindowWidth = width;
+        Settings.WindowHeight = height;
+        try { Task.Run(SaveSettingsAsync).GetAwaiter().GetResult(); }
+        catch (Exception ex) { _loggingService.LogMessage(LogCategory.Error, $"Could not save window size: {ex.Message}"); }
+    }
+
     public void Dispose() { _pollCts?.Cancel(); _retryTimer?.Stop(); }
 }
 

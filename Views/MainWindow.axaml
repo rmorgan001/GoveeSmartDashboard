@@ -70,9 +70,8 @@
                     </Border>
                 </StackPanel>
                 <ScrollViewer Grid.Row="2">
-                    <StackPanel MaxWidth="620"
-                                Margin="10"
-                                HorizontalAlignment="Center"
+                    <StackPanel Margin="10"
+                                HorizontalAlignment="Stretch"
                                 Spacing="6">
                         <TextBlock FontSize="64"
                                    FontWeight="Bold"
