@@ -748,7 +748,7 @@
                                           VerticalAlignment="Center"
                                           Content="Enabled"
                                           Foreground="Gold"
-                                          IsChecked="{Binding None}"
+                                          IsChecked="{Binding Settings.IsPolling}"
                                           ToolTip.Tip="Turn off to pause all sensor and plug checks." />
                                 <StackPanel Grid.Row="1"
                                             Grid.Column="0"
