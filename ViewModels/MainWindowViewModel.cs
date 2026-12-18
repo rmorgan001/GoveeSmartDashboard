@@ -31,8 +31,20 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] public partial string ModeBannerText { get; set; } = "AUTO: the temperature rules are in control";
     [ObservableProperty] public partial string ModeBannerBg { get; set; } = "#2F4F4F";
     [ObservableProperty] public partial string ModeBannerFg { get; set; } = "Gold";
-    [ObservableProperty] public partial string FanReadings { get; set; } = "";
+    [ObservableProperty] public partial double InsideSweep { get; set; }
+    [ObservableProperty] public partial double InsideNeedle { get; set; } = -135;
+    [ObservableProperty] public partial string InsideColor { get; set; } = "#8A9099";
+    [ObservableProperty] public partial string InsideValue { get; set; } = "--";
+    [ObservableProperty] public partial string InsideCaption { get; set; } = "";
+    [ObservableProperty] public partial double LanaiSweep { get; set; }
+    [ObservableProperty] public partial double LanaiNeedle { get; set; } = -135;
+    [ObservableProperty] public partial string LanaiColor { get; set; } = "#8A9099";
+    [ObservableProperty] public partial string LanaiValue { get; set; } = "--";
+    [ObservableProperty] public partial string LanaiCaption { get; set; } = "";
     [ObservableProperty] public partial string FanProgress { get; set; } = "";
+    [ObservableProperty] public partial double CountdownSweep { get; set; }
+    [ObservableProperty] public partial string CountdownText { get; set; } = "";
+    [ObservableProperty] public partial string CountdownCaption { get; set; } = "until next check";
     [ObservableProperty] public partial string FanConfirmed { get; set; } = "";
     [ObservableProperty] public partial string FanLastCommand { get; set; } = "";
     [ObservableProperty] public partial string FanLastError { get; set; } = "";
@@ -44,6 +56,10 @@ public partial class MainWindowViewModel : ObservableObject
     private DateTime _lastGoodData = DateTime.Now;           // last time both temperatures were available
     private DispatcherTimer? _retryTimer;
     private DispatcherTimer? _plugTimer;
+    private DispatcherTimer? _countdownTimer;
+    private long _cycleStartTicks = DateTime.Now.Ticks;      // when the current wait for the next check began
+    private int _cycleSeconds = 10;                          // how long that wait is
+    private volatile bool _checkingNow;                      // true while a poll and check is running
     private int _plugReadInFlight;
     private DateTime _lastPlugRead = DateTime.MinValue;      // last time we asked the cloud for the plug's state
     private DateTime _lastPlugConfirm = DateTime.MinValue;   // last time the cloud answered with the plug's state
@@ -79,6 +95,9 @@ public partial class MainWindowViewModel : ObservableObject
         _plugTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
         _plugTimer.Tick += (_, _) => _ = PlugTickAsync();
         _plugTimer.Start();
+        _countdownTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
+        _countdownTimer.Tick += (_, _) => UpdateCountdown();
+        _countdownTimer.Start();
         _ =InitializeAsync();
     }
 
@@ -316,6 +335,27 @@ public partial class MainWindowViewModel : ObservableObject
         finally { Interlocked.Decrement(ref _powerInFlight); }
     }
 
+    // Drives the countdown ring: how far we are through the wait until the next automatic check.
+    private void UpdateCountdown()
+    {
+        if (!Settings.IsPolling)
+        {
+            CountdownSweep = 0; CountdownText = "paused"; CountdownCaption = "polling is turned off";
+            return;
+        }
+        if (_checkingNow)
+        {
+            CountdownSweep = 359.9; CountdownText = "…"; CountdownCaption = "checking now";
+            return;
+        }
+        var length = Math.Max(1, Volatile.Read(ref _cycleSeconds));
+        var elapsed = (DateTime.Now - new DateTime(Interlocked.Read(ref _cycleStartTicks))).TotalSeconds;
+        var fraction = Math.Clamp(elapsed / length, 0, 1);
+        CountdownSweep = Math.Min(fraction * 360, 359.9);
+        CountdownText = $"{Math.Ceiling(Math.Max(0, length - elapsed)):0}s";
+        CountdownCaption = "until next check";
+    }
+
     private void StartPolling()
     {
         _pollCts?.Cancel();
@@ -324,13 +364,18 @@ public partial class MainWindowViewModel : ObservableObject
         _=Task.Run(async()=>{
             while(!ct.IsCancellationRequested)
             {
-                try { await Task.Delay(TimeSpan.FromSeconds(Math.Clamp(Settings.PollingIntervalSeconds,2,300)),ct); }
+                var wait = Math.Clamp(Settings.PollingIntervalSeconds,2,300);
+                _checkingNow = false;
+                Volatile.Write(ref _cycleSeconds, wait);
+                Interlocked.Exchange(ref _cycleStartTicks, DateTime.Now.Ticks);
+                try { await Task.Delay(TimeSpan.FromSeconds(wait),ct); }
                 catch(OperationCanceledException ex)
                 {
                     StatusMessage=$"OperationCanceledException: {ex.Message}";
                     _loggingService.LogMessage(LogCategory.Error,StatusMessage);
                     break;
                 }
+                _checkingNow = true;
                 await Dispatcher.UIThread.InvokeAsync(async()=>await FindAndPollAsync());
                 Dispatcher.UIThread.Invoke(RunActionChecks);
             }
@@ -424,10 +469,13 @@ public partial class MainWindowViewModel : ObservableObject
         }
 
         // Readings next to the thresholds that drive the decision.
-        static string Deg(DeviceCardViewModel? d) => d?.TemperatureF is { } f ? $"{f:F1}°F" : "no reading";
         var gap = Math.Max(0, Settings.TempHysteresis);
-        FanReadings = $"{inside?.Name ?? "Inside"}: {Deg(inside)} (fan stays off at {Settings.LowTempLimit:0.##}°F or lower)\n" +
-                      $"{lanai?.Name ?? "Lanai"}: {Deg(lanai)} (fan on below {Settings.HighTempLimit:0.##}°F, off at {Settings.HighTempLimit + gap:0.##}°F or higher)";
+        (InsideSweep, InsideColor, InsideValue) = Gauge(inside?.TemperatureF);
+        InsideNeedle = -135 + InsideSweep;
+        InsideCaption = $"{inside?.Name ?? "Inside"}: fan stays off at {Settings.LowTempLimit:0.##}°F or lower";
+        (LanaiSweep, LanaiColor, LanaiValue) = Gauge(lanai?.TemperatureF);
+        LanaiNeedle = -135 + LanaiSweep;
+        LanaiCaption = $"{lanai?.Name ?? "Lanai"}: fan on below {Settings.HighTempLimit:0.##}°F, off at {Settings.HighTempLimit + gap:0.##}°F or higher";
 
         // Progress: what is happening right now.
         var want = IsOverride ? OverrideOn : _fanDesired;
@@ -459,6 +507,23 @@ public partial class MainWindowViewModel : ObservableObject
         if (_fanDesired is { } want && want != actual)
             text += $" (switching {(want ? "on" : "off")})";
         return text;
+    }
+
+    // Gauge for a temperature: how far round the dial (270 degrees spans 30-110°F), a colour for how warm it is, and the text.
+    private static (double Sweep, string Color, string Text) Gauge(double? f)
+    {
+        if (f is not { } t) return (0, "#8A9099", "--");
+        var sweep = Math.Clamp((t - 30) / 80, 0, 1) * 269.9;
+        var color = t switch
+        {
+            < 50 => "#2F6FDE",   // cold: blue
+            < 62 => "#1E9BB5",   // cool: teal
+            < 72 => "#2E9E55",   // comfortable: green
+            < 80 => "#E0A100",   // warm: amber
+            < 88 => "#E8730C",   // hot: orange
+            _ => "#C62828"       // very hot: red
+        };
+        return (sweep, color, $"{t:F1}°F");
     }
 
     // Failsafe: if sensor data has been unavailable too long, turn the fan off rather than leave it running blind.
@@ -630,6 +695,6 @@ public partial class MainWindowViewModel : ObservableObject
         catch (Exception ex) { _loggingService.LogMessage(LogCategory.Error, $"Could not save window size: {ex.Message}"); }
     }
 
-    public void Dispose() { _pollCts?.Cancel(); _retryTimer?.Stop(); _plugTimer?.Stop(); }
+    public void Dispose() { _pollCts?.Cancel(); _retryTimer?.Stop(); _plugTimer?.Stop(); _countdownTimer?.Stop(); }
 }
 

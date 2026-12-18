@@ -18,7 +18,7 @@
             </Style>
         </TabControl.Styles>
         <TabItem FontWeight="Bold" Header="Main">
-            <Grid RowDefinitions="Auto,Auto,*">
+            <Grid RowDefinitions="Auto,Auto,*,Auto">
                 <Border Padding="8"
                         Background="DarkSlateGray"
                         CornerRadius="10">
@@ -87,12 +87,6 @@
                         <TextBlock FontSize="14"
                                    FontWeight="Normal"
                                    Foreground="#3A3A3A"
-                                   Text="{Binding FanReadings}"
-                                   TextAlignment="Center"
-                                   TextWrapping="Wrap" />
-                        <TextBlock FontSize="14"
-                                   FontWeight="Normal"
-                                   Foreground="#3A3A3A"
                                    IsVisible="{Binding FanProgress, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                    Text="{Binding FanProgress}"
                                    TextAlignment="Center"
@@ -119,6 +113,361 @@
                                    TextWrapping="Wrap" />
                     </StackPanel>
                 </ScrollViewer>
+                <Grid Grid.Row="3"
+                      Margin="10,0,10,8"
+                      ColumnDefinitions="*,Auto,*">
+                    <StackPanel Grid.Column="0"
+                                MaxWidth="300"
+                                HorizontalAlignment="Left"
+                                Spacing="2">
+                        <Viewbox Width="100" Height="100" HorizontalAlignment="Center">
+                        <Grid Width="120" Height="120">
+                            <Arc StartAngle="135"
+                                 Stroke="#33000000"
+                                 StrokeLineCap="Round"
+                                 StrokeThickness="12"
+                                 SweepAngle="270" />
+                            <Arc StartAngle="135"
+                                 Stroke="{Binding InsideColor}"
+                                 StrokeLineCap="Round"
+                                 StrokeThickness="12"
+                                 SweepAngle="{Binding InsideSweep}" />
+                            <Border Width="2.5"
+                                    Height="10"
+                                    Margin="0,14,0,0"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Top"
+                                    Background="#8C000000"
+                                    RenderTransformOrigin="50%,460%">
+                                <Border.RenderTransform>
+                                    <RotateTransform Angle="-135" />
+                                </Border.RenderTransform>
+                            </Border>
+                            <Border Width="1.5"
+                                    Height="6"
+                                    Margin="0,16,0,0"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Top"
+                                    Background="#8C000000"
+                                    RenderTransformOrigin="50%,733.333%">
+                                <Border.RenderTransform>
+                                    <RotateTransform Angle="-101.25" />
+                                </Border.RenderTransform>
+                            </Border>
+                            <Border Width="2.5"
+                                    Height="10"
+                                    Margin="0,14,0,0"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Top"
+                                    Background="#8C000000"
+                                    RenderTransformOrigin="50%,460%">
+                                <Border.RenderTransform>
+                                    <RotateTransform Angle="-67.5" />
+                                </Border.RenderTransform>
+                            </Border>
+                            <Border Width="1.5"
+                                    Height="6"
+                                    Margin="0,16,0,0"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Top"
+                                    Background="#8C000000"
+                                    RenderTransformOrigin="50%,733.333%">
+                                <Border.RenderTransform>
+                                    <RotateTransform Angle="-33.75" />
+                                </Border.RenderTransform>
+                            </Border>
+                            <Border Width="2.5"
+                                    Height="10"
+                                    Margin="0,14,0,0"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Top"
+                                    Background="#8C000000"
+                                    RenderTransformOrigin="50%,460%">
+                                <Border.RenderTransform>
+                                    <RotateTransform Angle="0" />
+                                </Border.RenderTransform>
+                            </Border>
+                            <Border Width="1.5"
+                                    Height="6"
+                                    Margin="0,16,0,0"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Top"
+                                    Background="#8C000000"
+                                    RenderTransformOrigin="50%,733.333%">
+                                <Border.RenderTransform>
+                                    <RotateTransform Angle="33.75" />
+                                </Border.RenderTransform>
+                            </Border>
+                            <Border Width="2.5"
+                                    Height="10"
+                                    Margin="0,14,0,0"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Top"
+                                    Background="#8C000000"
+                                    RenderTransformOrigin="50%,460%">
+                                <Border.RenderTransform>
+                                    <RotateTransform Angle="67.5" />
+                                </Border.RenderTransform>
+                            </Border>
+                            <Border Width="1.5"
+                                    Height="6"
+                                    Margin="0,16,0,0"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Top"
+                                    Background="#8C000000"
+                                    RenderTransformOrigin="50%,733.333%">
+                                <Border.RenderTransform>
+                                    <RotateTransform Angle="101.25" />
+                                </Border.RenderTransform>
+                            </Border>
+                            <Border Width="2.5"
+                                    Height="10"
+                                    Margin="0,14,0,0"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Top"
+                                    Background="#8C000000"
+                                    RenderTransformOrigin="50%,460%">
+                                <Border.RenderTransform>
+                                    <RotateTransform Angle="135" />
+                                </Border.RenderTransform>
+                            </Border>
+                            <TextBlock Margin="10,0,0,2"
+                                       HorizontalAlignment="Left"
+                                       VerticalAlignment="Bottom"
+                                       FontSize="10"
+                                       FontWeight="Normal"
+                                       Foreground="#5A6470"
+                                       Text="30°" />
+                            <TextBlock Margin="0,0,6,2"
+                                       HorizontalAlignment="Right"
+                                       VerticalAlignment="Bottom"
+                                       FontSize="10"
+                                       FontWeight="Normal"
+                                       Foreground="#5A6470"
+                                       Text="110°" />
+                            <Border Width="3.5"
+                                    Height="38"
+                                    Margin="0,22,0,0"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Top"
+                                    Background="{Binding InsideColor}"
+                                    CornerRadius="2"
+                                    RenderTransformOrigin="50%,100%">
+                                <Border.RenderTransform>
+                                    <RotateTransform Angle="{Binding InsideNeedle}" />
+                                </Border.RenderTransform>
+                            </Border>
+                            <Ellipse Width="12"
+                                     Height="12"
+                                     HorizontalAlignment="Center"
+                                     VerticalAlignment="Center"
+                                     Fill="{Binding InsideColor}" />
+                            <TextBlock Margin="0,52,0,0"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center"
+                                       FontSize="18"
+                                       FontWeight="Bold"
+                                       Foreground="{Binding InsideColor}"
+                                       Text="{Binding InsideValue}" />
+                        </Grid>
+                        </Viewbox>
+                        <TextBlock HorizontalAlignment="Center"
+                                   FontSize="12"
+                                   FontWeight="Normal"
+                                   Foreground="#3A3A3A"
+                                   Text="{Binding InsideCaption}"
+                                   TextAlignment="Center"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1"
+                                Margin="8,12,8,0"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Top"
+                                Spacing="2">
+                        <Grid Width="84" Height="84">
+                            <Ellipse Stroke="#33000000" StrokeThickness="8" />
+                            <Arc StartAngle="-90"
+                                 Stroke="#2F4F4F"
+                                 StrokeLineCap="Round"
+                                 StrokeThickness="8"
+                                 SweepAngle="{Binding CountdownSweep}" />
+                            <TextBlock HorizontalAlignment="Center"
+                                       VerticalAlignment="Center"
+                                       FontSize="20"
+                                       FontWeight="Bold"
+                                       Foreground="#2F4F4F"
+                                       Text="{Binding CountdownText}" />
+                        </Grid>
+                        <TextBlock HorizontalAlignment="Center"
+                                   FontSize="12"
+                                   FontWeight="Normal"
+                                   Foreground="#5A6470"
+                                   Text="{Binding CountdownCaption}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2"
+                                MaxWidth="300"
+                                HorizontalAlignment="Right"
+                                Spacing="2">
+                        <Viewbox Width="100" Height="100" HorizontalAlignment="Center">
+                        <Grid Width="120" Height="120">
+                            <Arc StartAngle="135"
+                                 Stroke="#33000000"
+                                 StrokeLineCap="Round"
+                                 StrokeThickness="12"
+                                 SweepAngle="270" />
+                            <Arc StartAngle="135"
+                                 Stroke="{Binding LanaiColor}"
+                                 StrokeLineCap="Round"
+                                 StrokeThickness="12"
+                                 SweepAngle="{Binding LanaiSweep}" />
+                            <Border Width="2.5"
+                                    Height="10"
+                                    Margin="0,14,0,0"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Top"
+                                    Background="#8C000000"
+                                    RenderTransformOrigin="50%,460%">
+                                <Border.RenderTransform>
+                                    <RotateTransform Angle="-135" />
+                                </Border.RenderTransform>
+                            </Border>
+                            <Border Width="1.5"
+                                    Height="6"
+                                    Margin="0,16,0,0"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Top"
+                                    Background="#8C000000"
+                                    RenderTransformOrigin="50%,733.333%">
+                                <Border.RenderTransform>
+                                    <RotateTransform Angle="-101.25" />
+                                </Border.RenderTransform>
+                            </Border>
+                            <Border Width="2.5"
+                                    Height="10"
+                                    Margin="0,14,0,0"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Top"
+                                    Background="#8C000000"
+                                    RenderTransformOrigin="50%,460%">
+                                <Border.RenderTransform>
+                                    <RotateTransform Angle="-67.5" />
+                                </Border.RenderTransform>
+                            </Border>
+                            <Border Width="1.5"
+                                    Height="6"
+                                    Margin="0,16,0,0"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Top"
+                                    Background="#8C000000"
+                                    RenderTransformOrigin="50%,733.333%">
+                                <Border.RenderTransform>
+                                    <RotateTransform Angle="-33.75" />
+                                </Border.RenderTransform>
+                            </Border>
+                            <Border Width="2.5"
+                                    Height="10"
+                                    Margin="0,14,0,0"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Top"
+                                    Background="#8C000000"
+                                    RenderTransformOrigin="50%,460%">
+                                <Border.RenderTransform>
+                                    <RotateTransform Angle="0" />
+                                </Border.RenderTransform>
+                            </Border>
+                            <Border Width="1.5"
+                                    Height="6"
+                                    Margin="0,16,0,0"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Top"
+                                    Background="#8C000000"
+                                    RenderTransformOrigin="50%,733.333%">
+                                <Border.RenderTransform>
+                                    <RotateTransform Angle="33.75" />
+                                </Border.RenderTransform>
+                            </Border>
+                            <Border Width="2.5"
+                                    Height="10"
+                                    Margin="0,14,0,0"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Top"
+                                    Background="#8C000000"
+                                    RenderTransformOrigin="50%,460%">
+                                <Border.RenderTransform>
+                                    <RotateTransform Angle="67.5" />
+                                </Border.RenderTransform>
+                            </Border>
+                            <Border Width="1.5"
+                                    Height="6"
+                                    Margin="0,16,0,0"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Top"
+                                    Background="#8C000000"
+                                    RenderTransformOrigin="50%,733.333%">
+                                <Border.RenderTransform>
+                                    <RotateTransform Angle="101.25" />
+                                </Border.RenderTransform>
+                            </Border>
+                            <Border Width="2.5"
+                                    Height="10"
+                                    Margin="0,14,0,0"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Top"
+                                    Background="#8C000000"
+                                    RenderTransformOrigin="50%,460%">
+                                <Border.RenderTransform>
+                                    <RotateTransform Angle="135" />
+                                </Border.RenderTransform>
+                            </Border>
+                            <TextBlock Margin="10,0,0,2"
+                                       HorizontalAlignment="Left"
+                                       VerticalAlignment="Bottom"
+                                       FontSize="10"
+                                       FontWeight="Normal"
+                                       Foreground="#5A6470"
+                                       Text="30°" />
+                            <TextBlock Margin="0,0,6,2"
+                                       HorizontalAlignment="Right"
+                                       VerticalAlignment="Bottom"
+                                       FontSize="10"
+                                       FontWeight="Normal"
+                                       Foreground="#5A6470"
+                                       Text="110°" />
+                            <Border Width="3.5"
+                                    Height="38"
+                                    Margin="0,22,0,0"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Top"
+                                    Background="{Binding LanaiColor}"
+                                    CornerRadius="2"
+                                    RenderTransformOrigin="50%,100%">
+                                <Border.RenderTransform>
+                                    <RotateTransform Angle="{Binding LanaiNeedle}" />
+                                </Border.RenderTransform>
+                            </Border>
+                            <Ellipse Width="12"
+                                     Height="12"
+                                     HorizontalAlignment="Center"
+                                     VerticalAlignment="Center"
+                                     Fill="{Binding LanaiColor}" />
+                            <TextBlock Margin="0,52,0,0"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center"
+                                       FontSize="18"
+                                       FontWeight="Bold"
+                                       Foreground="{Binding LanaiColor}"
+                                       Text="{Binding LanaiValue}" />
+                        </Grid>
+                        </Viewbox>
+                        <TextBlock HorizontalAlignment="Center"
+                                   FontSize="12"
+                                   FontWeight="Normal"
+                                   Foreground="#3A3A3A"
+                                   Text="{Binding LanaiCaption}"
+                                   TextAlignment="Center"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+                </Grid>
             </Grid>
         </TabItem>
 
