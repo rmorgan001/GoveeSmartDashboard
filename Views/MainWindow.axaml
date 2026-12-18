@@ -7,9 +7,9 @@
         xmlns:collections="clr-namespace:Avalonia.Collections;assembly=Avalonia.Base"
         xmlns:sys="clr-namespace:System;assembly=System.Runtime"
         Title="{Binding AssemblyVersion, StringFormat='GoVee Smart Dashboard v{0}'}"
-        Width="820"
+        Width="760"
         Height="650"
-        MinWidth="790"
+        MinWidth="730"
         MinHeight="600">
     <Grid>
     <TabControl Background="Wheat">
@@ -121,7 +121,7 @@
                       Margin="10,0,10,8"
                       ColumnDefinitions="*,Auto,*">
                     <StackPanel Grid.Column="0"
-                                MaxWidth="330"
+                                MaxWidth="290"
                                 ToolTip.Tip="Current Inside temperature. The needle and colour show how warm it is; the fan stays off when it is at or below your minimum."
                                 HorizontalAlignment="Left"
                                 Spacing="2">
@@ -287,12 +287,12 @@
                                            FontWeight="Normal"
                                            Foreground="#5A6470"
                                            Text="{Binding InsideChartLabel}" />
-                                <Border Width="200"
+                                <Border Width="160"
                                         Height="64"
                                         Background="#14000000"
                                         ClipToBounds="True"
                                         CornerRadius="4">
-                                    <Canvas Width="200" Height="64">
+                                    <Canvas Width="160" Height="64">
                                         <Path Data="{Binding ChartNowPath}"
                                               Stroke="#66000000"
                                               StrokeDashArray="2,2"
@@ -300,7 +300,7 @@
                                         <Path Data="{Binding InsideChartPath}"
                                               Stroke="{Binding InsideColor}"
                                               StrokeLineCap="Flat"
-                                              StrokeThickness="3.4" />
+                                              StrokeThickness="2.7" />
                                     </Canvas>
                                 </Border>
                             </StackPanel>
@@ -349,7 +349,7 @@
                                    TextWrapping="Wrap" />
                     </StackPanel>
                     <StackPanel Grid.Column="2"
-                                MaxWidth="330"
+                                MaxWidth="290"
                                 ToolTip.Tip="Current Lanai temperature. The needle and colour show how warm it is; the fan runs while it is cooler than your on-temperature."
                                 HorizontalAlignment="Right"
                                 Spacing="2">
@@ -371,12 +371,12 @@
                                            FontWeight="Normal"
                                            Foreground="#5A6470"
                                            Text="{Binding LanaiChartLabel}" />
-                                <Border Width="200"
+                                <Border Width="160"
                                         Height="64"
                                         Background="#14000000"
                                         ClipToBounds="True"
                                         CornerRadius="4">
-                                    <Canvas Width="200" Height="64">
+                                    <Canvas Width="160" Height="64">
                                         <Path Data="{Binding ChartNowPath}"
                                               Stroke="#66000000"
                                               StrokeDashArray="2,2"
@@ -384,7 +384,7 @@
                                         <Path Data="{Binding LanaiChartPath}"
                                               Stroke="{Binding LanaiColor}"
                                               StrokeLineCap="Flat"
-                                              StrokeThickness="3.4" />
+                                              StrokeThickness="2.7" />
                                     </Canvas>
                                 </Border>
                             </StackPanel>

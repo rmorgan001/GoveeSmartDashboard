@@ -278,7 +278,7 @@ public partial class MainWindowViewModel : ObservableObject
         if (_pendingTarget is { } p && snapshot.PowerOn == p) _pendingTarget = null;
     }
 
-    private const double ChartW = 200, ChartH = 64, ChartPad = 4;
+    private const double ChartW = 160, ChartH = 64, ChartPad = 4;
 
     // Draws today's readings (midnight to midnight) as bars, plus a thin marker for "now".
     private void RefreshCharts()
