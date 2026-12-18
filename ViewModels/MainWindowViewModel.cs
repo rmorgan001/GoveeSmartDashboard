@@ -361,7 +361,7 @@ public partial class MainWindowViewModel : ObservableObject
         // Readings next to the thresholds that drive the decision.
         static string Deg(DeviceCardViewModel? d) => d?.TemperatureF is { } f ? $"{f:F1}°F" : "no reading";
         var gap = Math.Max(0, Settings.TempHysteresis);
-        FanReadings = $"{inside?.Name ?? "Inside"}: {Deg(inside)} (fan stays off at {Settings.LowTempLimit:0.##}°F or lower)   ·   " +
+        FanReadings = $"{inside?.Name ?? "Inside"}: {Deg(inside)} (fan stays off at {Settings.LowTempLimit:0.##}°F or lower)\n" +
                       $"{lanai?.Name ?? "Lanai"}: {Deg(lanai)} (fan on below {Settings.HighTempLimit:0.##}°F, off at {Settings.HighTempLimit + gap:0.##}°F or higher)";
 
         // Progress: what is happening right now.
