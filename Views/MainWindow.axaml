@@ -104,6 +104,13 @@
                                    Text="{Binding FanLastCommand}"
                                    TextAlignment="Center" />
                         <TextBlock FontSize="12"
+                                   FontWeight="Normal"
+                                   Foreground="#5A6470"
+                                   IsVisible="{Binding FanConfirmed, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                   Text="{Binding FanConfirmed}"
+                                   TextAlignment="Center"
+                                   TextWrapping="Wrap" />
+                        <TextBlock FontSize="12"
                                    FontWeight="SemiBold"
                                    Foreground="#B22222"
                                    IsVisible="{Binding FanLastError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"

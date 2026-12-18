@@ -36,12 +36,6 @@ public partial class DeviceCardViewModel(ConfiguredDevice c, Func<bool, Task>? s
         OnPropertyChanged(nameof(OnlineText)); OnPropertyChanged(nameof(StatusText)); OnPropertyChanged(nameof(StatusColor));
     }
 
-    public void SetPowerKnown(bool on)
-    {
-        PowerOn = on;
-        OnPropertyChanged(nameof(StatusText)); OnPropertyChanged(nameof(StatusColor));
-    }
-
     [RelayCommand] private Task TurnOnAsync() => setPower?.Invoke(true) ?? Task.CompletedTask;
     [RelayCommand] private Task TurnOffAsync() => setPower?.Invoke(false) ?? Task.CompletedTask;
 }

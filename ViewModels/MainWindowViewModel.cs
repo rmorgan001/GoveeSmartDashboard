@@ -33,6 +33,7 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] public partial string ModeBannerFg { get; set; } = "Gold";
     [ObservableProperty] public partial string FanReadings { get; set; } = "";
     [ObservableProperty] public partial string FanProgress { get; set; } = "";
+    [ObservableProperty] public partial string FanConfirmed { get; set; } = "";
     [ObservableProperty] public partial string FanLastCommand { get; set; } = "";
     [ObservableProperty] public partial string FanLastError { get; set; } = "";
     public bool IsAutoMode => FanModeIndex == 0;
@@ -42,6 +43,14 @@ public partial class MainWindowViewModel : ObservableObject
     private DateTime _lastStateChange = DateTime.MinValue;   // last time the plug actually switched
     private DateTime _lastGoodData = DateTime.Now;           // last time both temperatures were available
     private DispatcherTimer? _retryTimer;
+    private DispatcherTimer? _plugTimer;
+    private int _plugReadInFlight;
+    private DateTime _lastPlugRead = DateTime.MinValue;      // last time we asked the cloud for the plug's state
+    private DateTime _lastPlugConfirm = DateTime.MinValue;   // last time the cloud answered with the plug's state
+    private bool _plugStale;
+    private bool? _pendingTarget;                            // command sent, waiting for the plug to report it
+    private DateTime _pendingSince = DateTime.MinValue;
+    private string _lastPlugReadError = "";
     private string _fanReason = "the app hasn't received its first readings yet";
     private bool? _fanDesired;
     [ObservableProperty] public partial bool IsBusy { get; set; } 
@@ -67,6 +76,9 @@ public partial class MainWindowViewModel : ObservableObject
         _retryTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
         _retryTimer.Tick += (_, _) => RetryOverride();
         _retryTimer.Start();
+        _plugTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+        _plugTimer.Tick += (_, _) => _ = PlugTickAsync();
+        _plugTimer.Start();
         _ =InitializeAsync();
     }
 
@@ -190,6 +202,7 @@ public partial class MainWindowViewModel : ObservableObject
                 }
 
                 UpdateCard(c, snapshot);
+                NotePlugRead(c, snapshot);
             }
 
             await SaveSettingsAsync();
@@ -205,6 +218,47 @@ public partial class MainWindowViewModel : ObservableObject
             _loggingService.LogMessage(LogCategory.Error,StatusMessage);
         }
         finally { IsBusy=false; }
+    }
+
+    private static bool IsPlugConfig(ConfiguredDevice c) =>
+        c.Transport == DeviceTransport.Rest && c.Model.Equals("H5086", StringComparison.OrdinalIgnoreCase);
+
+    // Records that the cloud told us the plug's state, and clears the pending command if it matches.
+    private void NotePlugRead(ConfiguredDevice c, DeviceSnapshot? snapshot)
+    {
+        if (!IsPlugConfig(c) || snapshot is null) return;
+        _lastPlugRead = _lastPlugConfirm = DateTime.Now;
+        _lastPlugReadError = "";
+        if (_pendingTarget is { } p && snapshot.PowerOn == p) _pendingTarget = null;
+    }
+
+    // Fast plug-only check (no Bluetooth scan): 3s while a command is unconfirmed, otherwise every 5s.
+    private async Task PlugTickAsync()
+    {
+        UpdateFanStatement(); // keeps ages and warnings current even when nothing else changes
+        if (!Settings.IsPolling || string.IsNullOrWhiteSpace(Settings.ApiKey)) return;
+        var wait = TimeSpan.FromSeconds(_pendingTarget is null ? 5 : 3);
+        if (DateTime.Now - _lastPlugRead < wait) return;
+        if (Interlocked.Exchange(ref _plugReadInFlight, 1) == 1) return;
+        try
+        {
+            var c = Settings.Devices.FirstOrDefault(d => d.Enabled && IsPlugConfig(d) && !string.IsNullOrWhiteSpace(d.DeviceId));
+            if (c is null) return;
+            _lastPlugRead = DateTime.Now;
+            var snapshot = await _api.GetStateAsync(Settings.ApiKey, c, CancellationToken.None);
+            UpdateCard(c, snapshot);
+            NotePlugRead(c, snapshot);
+            UpdateFanStatement();
+        }
+        catch (Exception ex)
+        {
+            if (ex.Message != _lastPlugReadError) // log a repeating failure once, not every few seconds
+            {
+                _lastPlugReadError = ex.Message;
+                _loggingService.LogMessage(LogCategory.Warning, $"Couldn't read the plug's state: {ex.Message}");
+            }
+        }
+        finally { Interlocked.Exchange(ref _plugReadInFlight, 0); }
     }
 
     private void UpdateCard(ConfiguredDevice c, DeviceSnapshot? s)
@@ -245,11 +299,12 @@ public partial class MainWindowViewModel : ObservableObject
             FanLastCommand = $"Last command sent to the plug: turn {(on ? "ON" : "OFF")} at {DateTime.Now:HH:mm:ss}";
             FanLastError = "";
             if (Devices.FirstOrDefault(x=>x.Name==c.Name)?.PowerOn != on) _lastStateChange = DateTime.Now;
-            Devices.FirstOrDefault(x=>x.Name==c.Name)?.SetPowerKnown(on);
+            // Don't assume the plug switched: wait for the cloud to report it (checked every few seconds).
+            _pendingTarget = on;
+            _pendingSince = DateTime.Now;
             UpdateFanStatement();
             StatusMessage=$"{c.Name}: {(on ? "ON" : "OFF")}";
             _loggingService.LogMessage(LogCategory.Info,StatusMessage);
-            await FindAndPollAsync();
         }
         catch(Exception ex)
         {
@@ -339,12 +394,22 @@ public partial class MainWindowViewModel : ObservableObject
         var inside = Devices.FirstOrDefault(u => string.Equals(u.Name, "INSIDE", StringComparison.OrdinalIgnoreCase));
         var lanai = Devices.FirstOrDefault(u => string.Equals(u.Name, "LANAI", StringComparison.OrdinalIgnoreCase));
 
-        var known = plug is { Online: true, PowerOn: not null };
+        // The state is only trusted while the cloud keeps answering.
+        var now = DateTime.Now;
+        var staleAfter = TimeSpan.FromSeconds(Math.Max(30, Settings.PollingIntervalSeconds * 2));
+        _plugStale = _lastPlugConfirm != DateTime.MinValue && now - _lastPlugConfirm > staleAfter;
+        var known = plug is { Online: true, PowerOn: not null } && !_plugStale;
         var actual = known && plug!.PowerOn == true;
+        var unconfirmedFor = _pendingTarget is not null ? now - _pendingSince : TimeSpan.Zero;
+        var unconfirmed = unconfirmedFor > TimeSpan.FromSeconds(30);
+
+        FanConfirmed = _lastPlugConfirm == DateTime.MinValue ? ""
+            : _plugStale ? $"Plug last confirmed at {_lastPlugConfirm:HH:mm:ss} ({(now - _lastPlugConfirm).TotalSeconds:0}s ago): this state may be out of date"
+            : $"Plug state confirmed at {_lastPlugConfirm:HH:mm:ss}";
 
         // Headline: the plug's real state, colour coded.
         FanHeadline = !known ? "FAN UNKNOWN" : actual ? "FAN ON" : "FAN OFF";
-        FanHeadlineColor = !known ? "#C77700" : actual ? "#2E7D32" : "#5A6470";
+        FanHeadlineColor = !known || unconfirmed ? "#C77700" : actual ? "#2E7D32" : "#5A6470";
 
         // Mode banner.
         if (IsOverride)
@@ -366,11 +431,12 @@ public partial class MainWindowViewModel : ObservableObject
 
         // Progress: what is happening right now.
         var want = IsOverride ? OverrideOn : _fanDesired;
-        if (IsOverride && !known) FanProgress = "Waiting for the plug to respond, retrying every 2 seconds";
+        if (unconfirmed) FanProgress = $"The plug hasn't confirmed turning the fan {(_pendingTarget == true ? "on" : "off")} after {unconfirmedFor.TotalSeconds:0} seconds. It may be offline; the app will keep checking.";
+        else if (IsOverride && !known) FanProgress = "Waiting for the plug to respond, retrying every 2 seconds";
         else if (known && want is { } w && w != actual) FanProgress = $"Turning the fan {(w ? "on" : "off")}: waiting for the plug to confirm (retrying every 2 seconds if needed)";
         else FanProgress = _fanProgress;
 
-        FanStatement = BuildFanStatement(plug);
+        FanStatement = BuildFanStatement(known ? plug : null);
     }
 
     private string BuildFanStatement(DeviceCardViewModel? plug)
@@ -564,6 +630,6 @@ public partial class MainWindowViewModel : ObservableObject
         catch (Exception ex) { _loggingService.LogMessage(LogCategory.Error, $"Could not save window size: {ex.Message}"); }
     }
 
-    public void Dispose() { _pollCts?.Cancel(); _retryTimer?.Stop(); }
+    public void Dispose() { _pollCts?.Cancel(); _retryTimer?.Stop(); _plugTimer?.Stop(); }
 }
 
