@@ -278,9 +278,9 @@ public partial class MainWindowViewModel : ObservableObject
         if (_pendingTarget is { } p && snapshot.PowerOn == p) _pendingTarget = null;
     }
 
-    private const double ChartW = 100, ChartH = 64, ChartPad = 4;
+    private const double ChartW = 200, ChartH = 64, ChartPad = 4;
 
-    // Draws today's readings (midnight to midnight) as a line, plus a thin marker for "now".
+    // Draws today's readings (midnight to midnight) as bars, plus a thin marker for "now".
     private void RefreshCharts()
     {
         var insideName = Devices.FirstOrDefault(u => string.Equals(u.Name, "INSIDE", StringComparison.OrdinalIgnoreCase))?.Name ?? "Inside";
@@ -295,8 +295,8 @@ public partial class MainWindowViewModel : ObservableObject
     {
         if (samples.Count < 2) return ("M0,0", samples.Count == 0 ? "Today: no data yet" : "Today: collecting…");
 
-        // Average the readings into ~200 slots across the day so a busy day stays quick to draw.
-        const int slots = 200;
+        // Average the readings into half-hour slots across the day: one bar per slot.
+        const int slots = 48;
         var sums = new double[slots];
         var counts = new int[slots];
         foreach (var s in samples)
@@ -312,15 +312,15 @@ public partial class MainWindowViewModel : ObservableObject
         var range = Math.Max(max - min, 10);          // never zoom in so far that noise looks dramatic
         var lo = (max + min) / 2 - range / 2;
 
+        // Each slot is a vertical bar from the bottom of the chart up to its average temperature.
         var sb = new System.Text.StringBuilder();
-        var previous = -100;
+        var bottom = ChartH - ChartPad;
         foreach (var (slot, temp) in points)
         {
             var x = (slot + 0.5) / slots * ChartW;
-            var y = ChartH - ChartPad - (temp - lo) / range * (ChartH - 2 * ChartPad);
-            // Start a new line after a long gap (for example when the app was closed).
-            sb.Append(slot - previous > 5 ? "M" : "L").Append(x.ToString("0.#", CultureInfo.InvariantCulture)).Append(',').Append(y.ToString("0.#", CultureInfo.InvariantCulture)).Append(' ');
-            previous = slot;
+            var y = Math.Min(bottom - 1, bottom - (temp - lo) / range * (ChartH - 2 * ChartPad));
+            sb.Append('M').Append(x.ToString("0.##", CultureInfo.InvariantCulture)).Append(',').Append(bottom.ToString("0.#", CultureInfo.InvariantCulture))
+              .Append(" L").Append(x.ToString("0.##", CultureInfo.InvariantCulture)).Append(',').Append(y.ToString("0.#", CultureInfo.InvariantCulture)).Append(' ');
         }
         return (sb.ToString().Trim(), $"Today: {min:0}°–{max:0}°F");
     }
