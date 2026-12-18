@@ -98,13 +98,6 @@
                                    Text="{Binding FanLastCommand}"
                                    TextAlignment="Center" />
                         <TextBlock FontSize="12"
-                                   FontWeight="Normal"
-                                   Foreground="#5A6470"
-                                   IsVisible="{Binding FanConfirmed, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                                   Text="{Binding FanConfirmed}"
-                                   TextAlignment="Center"
-                                   TextWrapping="Wrap" />
-                        <TextBlock FontSize="12"
                                    FontWeight="SemiBold"
                                    Foreground="#B22222"
                                    IsVisible="{Binding FanLastError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
@@ -120,6 +113,11 @@
                                 MaxWidth="300"
                                 HorizontalAlignment="Left"
                                 Spacing="2">
+                        <TextBlock HorizontalAlignment="Center"
+                                   FontSize="24"
+                                   FontWeight="Bold"
+                                   Foreground="{Binding InsideColor}"
+                                   Text="{Binding InsideValue}" />
                         <Viewbox Width="100" Height="100" HorizontalAlignment="Center">
                         <Grid Width="120" Height="120">
                             <Arc StartAngle="135"
@@ -262,13 +260,6 @@
                                      HorizontalAlignment="Center"
                                      VerticalAlignment="Center"
                                      Fill="{Binding InsideColor}" />
-                            <TextBlock Margin="0,52,0,0"
-                                       HorizontalAlignment="Center"
-                                       VerticalAlignment="Center"
-                                       FontSize="18"
-                                       FontWeight="Bold"
-                                       Foreground="{Binding InsideColor}"
-                                       Text="{Binding InsideValue}" />
                         </Grid>
                         </Viewbox>
                         <TextBlock HorizontalAlignment="Center"
@@ -303,11 +294,25 @@
                                    FontWeight="Normal"
                                    Foreground="#5A6470"
                                    Text="{Binding CountdownCaption}" />
+                        <TextBlock MaxWidth="150"
+                                   HorizontalAlignment="Center"
+                                   FontSize="11"
+                                   FontWeight="Normal"
+                                   Foreground="#5A6470"
+                                   IsVisible="{Binding FanConfirmed, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                   Text="{Binding FanConfirmed}"
+                                   TextAlignment="Center"
+                                   TextWrapping="Wrap" />
                     </StackPanel>
                     <StackPanel Grid.Column="2"
                                 MaxWidth="300"
                                 HorizontalAlignment="Right"
                                 Spacing="2">
+                        <TextBlock HorizontalAlignment="Center"
+                                   FontSize="24"
+                                   FontWeight="Bold"
+                                   Foreground="{Binding LanaiColor}"
+                                   Text="{Binding LanaiValue}" />
                         <Viewbox Width="100" Height="100" HorizontalAlignment="Center">
                         <Grid Width="120" Height="120">
                             <Arc StartAngle="135"
@@ -450,13 +455,6 @@
                                      HorizontalAlignment="Center"
                                      VerticalAlignment="Center"
                                      Fill="{Binding LanaiColor}" />
-                            <TextBlock Margin="0,52,0,0"
-                                       HorizontalAlignment="Center"
-                                       VerticalAlignment="Center"
-                                       FontSize="18"
-                                       FontWeight="Bold"
-                                       Foreground="{Binding LanaiColor}"
-                                       Text="{Binding LanaiValue}" />
                         </Grid>
                         </Viewbox>
                         <TextBlock HorizontalAlignment="Center"
