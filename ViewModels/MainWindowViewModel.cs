@@ -31,6 +31,15 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] public partial string ModeBannerText { get; set; } = "AUTO: the temperature rules are in control";
     [ObservableProperty] public partial string ModeBannerBg { get; set; } = "#2F4F4F";
     [ObservableProperty] public partial string ModeBannerFg { get; set; } = "Gold";
+    [ObservableProperty] public partial string InsideChartPath { get; set; } = "M0,0";
+    [ObservableProperty] public partial string InsideChartLabel { get; set; } = "Today: no data yet";
+    [ObservableProperty] public partial string LanaiChartPath { get; set; } = "M0,0";
+    [ObservableProperty] public partial string LanaiChartLabel { get; set; } = "Today: no data yet";
+    [ObservableProperty] public partial string ChartNowPath { get; set; } = "M0,0";
+    [ObservableProperty] public partial string HistorySummary { get; set; } = "";
+    public ObservableCollection<FanHistoryItem> HistoryItems { get; } = [];
+    [ObservableProperty] public partial string InsideBand { get; set; } = "No reading";
+    [ObservableProperty] public partial string LanaiBand { get; set; } = "No reading";
     [ObservableProperty] public partial double InsideSweep { get; set; }
     [ObservableProperty] public partial double InsideNeedle { get; set; } = -135;
     [ObservableProperty] public partial string InsideColor { get; set; } = "#8A9099";
@@ -55,6 +64,10 @@ public partial class MainWindowViewModel : ObservableObject
     private DateTime _lastStateChange = DateTime.MinValue;   // last time the plug actually switched
     private DateTime _lastGoodData = DateTime.Now;           // last time both temperatures were available
     private DispatcherTimer? _retryTimer;
+    private readonly FanHistoryService _history = new();
+    private readonly TempHistoryService _temps = new();
+    private int _tempSaveTicks;
+    private bool? _lastRecordedOn;
     private DispatcherTimer? _plugTimer;
     private DispatcherTimer? _countdownTimer;
     private long _cycleStartTicks = DateTime.Now.Ticks;      // when the current wait for the next check began
@@ -98,6 +111,8 @@ public partial class MainWindowViewModel : ObservableObject
         _countdownTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
         _countdownTimer.Tick += (_, _) => UpdateCountdown();
         _countdownTimer.Start();
+        RefreshHistory();
+        RefreshCharts();
         _ =InitializeAsync();
     }
 
@@ -222,9 +237,11 @@ public partial class MainWindowViewModel : ObservableObject
 
                 UpdateCard(c, snapshot);
                 NotePlugRead(c, snapshot);
+                if (snapshot?.TemperatureC is { } celsius) _temps.Add(c.Name, DateTime.Now, celsius * 1.8 + 32);
             }
 
             await SaveSettingsAsync();
+            RefreshCharts();
             UpdateFanStatement();
             LastPollTime = DateTime.Now;
             StatusMessage="Poll Completed";
@@ -248,13 +265,96 @@ public partial class MainWindowViewModel : ObservableObject
         if (!IsPlugConfig(c) || snapshot is null) return;
         _lastPlugRead = _lastPlugConfirm = DateTime.Now;
         _lastPlugReadError = "";
+        if (snapshot.PowerOn is { } now && _lastRecordedOn != now)
+        {
+            // Work out who changed it: us (auto or the user's override) or something outside the app.
+            var source = _lastRecordedOn is null ? "App started"
+                : _pendingTarget == now ? (IsOverride ? "You" : "Auto")
+                : "Outside the app";
+            _history.Add(new FanEvent(DateTime.Now, now, source));
+            _lastRecordedOn = now;
+            RefreshHistory();
+        }
         if (_pendingTarget is { } p && snapshot.PowerOn == p) _pendingTarget = null;
+    }
+
+    private const double ChartW = 100, ChartH = 64, ChartPad = 4;
+
+    // Draws today's readings (midnight to midnight) as a line, plus a thin marker for "now".
+    private void RefreshCharts()
+    {
+        var insideName = Devices.FirstOrDefault(u => string.Equals(u.Name, "INSIDE", StringComparison.OrdinalIgnoreCase))?.Name ?? "Inside";
+        var lanaiName = Devices.FirstOrDefault(u => string.Equals(u.Name, "LANAI", StringComparison.OrdinalIgnoreCase))?.Name ?? "Lanai";
+        (InsideChartPath, InsideChartLabel) = BuildChart(_temps.Today(insideName));
+        (LanaiChartPath, LanaiChartLabel) = BuildChart(_temps.Today(lanaiName));
+        var nowX = DateTime.Now.TimeOfDay.TotalSeconds / 86400 * ChartW;
+        ChartNowPath = string.Create(CultureInfo.InvariantCulture, $"M{nowX:0.#},0 L{nowX:0.#},{ChartH:0.#}");
+    }
+
+    private static (string Path, string Label) BuildChart(IReadOnlyList<TempSample> samples)
+    {
+        if (samples.Count < 2) return ("M0,0", samples.Count == 0 ? "Today: no data yet" : "Today: collecting…");
+
+        // Average the readings into ~200 slots across the day so a busy day stays quick to draw.
+        const int slots = 200;
+        var sums = new double[slots];
+        var counts = new int[slots];
+        foreach (var s in samples)
+        {
+            var slot = Math.Clamp((int)(s.Time.TimeOfDay.TotalSeconds / 86400 * slots), 0, slots - 1);
+            sums[slot] += s.TempF;
+            counts[slot]++;
+        }
+        var points = Enumerable.Range(0, slots).Where(i => counts[i] > 0).Select(i => (Slot: i, Temp: sums[i] / counts[i])).ToList();
+
+        var min = samples.Min(s => s.TempF);
+        var max = samples.Max(s => s.TempF);
+        var range = Math.Max(max - min, 10);          // never zoom in so far that noise looks dramatic
+        var lo = (max + min) / 2 - range / 2;
+
+        var sb = new System.Text.StringBuilder();
+        var previous = -100;
+        foreach (var (slot, temp) in points)
+        {
+            var x = (slot + 0.5) / slots * ChartW;
+            var y = ChartH - ChartPad - (temp - lo) / range * (ChartH - 2 * ChartPad);
+            // Start a new line after a long gap (for example when the app was closed).
+            sb.Append(slot - previous > 5 ? "M" : "L").Append(x.ToString("0.#", CultureInfo.InvariantCulture)).Append(',').Append(y.ToString("0.#", CultureInfo.InvariantCulture)).Append(' ');
+            previous = slot;
+        }
+        return (sb.ToString().Trim(), $"Today: {min:0}°–{max:0}°F");
+    }
+
+    private void RefreshHistory()
+    {
+        var today = DateTime.Today;
+        HistoryItems.Clear();
+        foreach (var e in _history.Snapshot().Reverse().Take(40))
+        {
+            var when = e.Time.Date == today ? e.Time.ToString("HH:mm:ss") : e.Time.ToString("MMM d HH:mm");
+            var state = e.On ? "ON" : "OFF";
+            var text = e.Source switch
+            {
+                "App started" => $"App started: the fan was {state}",
+                "App stopped" => "App closed",
+                _ => $"Fan turned {state} ({e.Source})"
+            };
+            HistoryItems.Add(new FanHistoryItem(when, text, e.Source == "App stopped" ? "#5A6470" : e.On ? "#2E7D32" : "#3A3A3A"));
+        }
+        UpdateHistorySummary();
+    }
+
+    private void UpdateHistorySummary()
+    {
+        var (onTime, switches) = _history.Today(DateTime.Now);
+        HistorySummary = $"Today: fan on for {FanHistoryService.FormatDuration(onTime)}, switched {switches} {(switches == 1 ? "time" : "times")} (while the app was running)";
     }
 
     // Fast plug-only check (no Bluetooth scan): 3s while a command is unconfirmed, otherwise every 5s.
     private async Task PlugTickAsync()
     {
         UpdateFanStatement(); // keeps ages and warnings current even when nothing else changes
+        if (++_tempSaveTicks >= 40) { _tempSaveTicks = 0; _temps.SaveIfDirty(); } // about every 2 minutes
         if (!Settings.IsPolling || string.IsNullOrWhiteSpace(Settings.ApiKey)) return;
         var wait = TimeSpan.FromSeconds(_pendingTarget is null ? 5 : 3);
         if (DateTime.Now - _lastPlugRead < wait) return;
@@ -328,7 +428,7 @@ public partial class MainWindowViewModel : ObservableObject
         catch(Exception ex)
         {
             StatusMessage=$"Couldn't reach the plug: {ex.Message}";
-            FanLastError = $"The last command to the plug failed at {DateTime.Now:HH:mm:ss} ({ex.Message}). The app will keep trying.";
+            FanLastError = $"⚠ The last command to the plug failed at {DateTime.Now:HH:mm:ss} ({ex.Message}). The app will keep trying.";
             UpdateFanStatement();
             _loggingService.LogMessage(LogCategory.Error,StatusMessage);
         }
@@ -449,11 +549,12 @@ public partial class MainWindowViewModel : ObservableObject
         var unconfirmed = unconfirmedFor > TimeSpan.FromSeconds(30);
 
         FanConfirmed = _lastPlugConfirm == DateTime.MinValue ? ""
-            : _plugStale ? $"Plug last confirmed at {_lastPlugConfirm:HH:mm:ss} ({(now - _lastPlugConfirm).TotalSeconds:0}s ago): this state may be out of date"
-            : $"Plug state confirmed at {_lastPlugConfirm:HH:mm:ss}";
+            : _plugStale ? $"⚠ Plug last confirmed at {_lastPlugConfirm:HH:mm:ss} ({(now - _lastPlugConfirm).TotalSeconds:0}s ago): this state may be out of date"
+            : $"✓ Plug state confirmed at {_lastPlugConfirm:HH:mm:ss}";
+        UpdateHistorySummary();
 
         // Headline: the plug's real state, colour coded.
-        FanHeadline = !known ? "FAN UNKNOWN" : actual ? "FAN ON" : "FAN OFF";
+        FanHeadline = (!known ? "⚠ FAN UNKNOWN" : actual ? "FAN ON" : "FAN OFF") + (known && unconfirmed ? " ⚠" : "");
         FanHeadlineColor = !known || unconfirmed ? "#C77700" : actual ? "#2E7D32" : "#5A6470";
 
         // Mode banner.
@@ -470,17 +571,17 @@ public partial class MainWindowViewModel : ObservableObject
 
         // Readings next to the thresholds that drive the decision.
         var gap = Math.Max(0, Settings.TempHysteresis);
-        (InsideSweep, InsideColor, InsideValue) = Gauge(inside?.TemperatureF);
+        (InsideSweep, InsideColor, InsideValue, InsideBand) = Gauge(inside?.TemperatureF);
         InsideNeedle = -135 + InsideSweep;
         InsideCaption = $"{inside?.Name ?? "Inside"}: fan stays off at {Settings.LowTempLimit:0.##}°F or lower";
-        (LanaiSweep, LanaiColor, LanaiValue) = Gauge(lanai?.TemperatureF);
+        (LanaiSweep, LanaiColor, LanaiValue, LanaiBand) = Gauge(lanai?.TemperatureF);
         LanaiNeedle = -135 + LanaiSweep;
         LanaiCaption = $"{lanai?.Name ?? "Lanai"}: fan on below {Settings.HighTempLimit:0.##}°F, off at {Settings.HighTempLimit + gap:0.##}°F or higher";
 
         // Progress: what is happening right now.
         var want = IsOverride ? OverrideOn : _fanDesired;
-        if (unconfirmed) FanProgress = $"The plug hasn't confirmed turning the fan {(_pendingTarget == true ? "on" : "off")} after {unconfirmedFor.TotalSeconds:0} seconds. It may be offline; the app will keep checking.";
-        else if (IsOverride && !known) FanProgress = "Waiting for the plug to respond, retrying every 2 seconds";
+        if (unconfirmed) FanProgress = $"⚠ The plug hasn't confirmed turning the fan {(_pendingTarget == true ? "on" : "off")} after {unconfirmedFor.TotalSeconds:0} seconds. It may be offline; the app will keep checking.";
+        else if (IsOverride && !known) FanProgress = "⚠ Waiting for the plug to respond, retrying every 2 seconds";
         else if (known && want is { } w && w != actual) FanProgress = $"Turning the fan {(w ? "on" : "off")}: waiting for the plug to confirm (retrying every 2 seconds if needed)";
         else FanProgress = _fanProgress;
 
@@ -510,9 +611,9 @@ public partial class MainWindowViewModel : ObservableObject
     }
 
     // Gauge for a temperature: how far round the dial (270 degrees spans 30-110°F), a colour for how warm it is, and the text.
-    private static (double Sweep, string Color, string Text) Gauge(double? f)
+    private static (double Sweep, string Color, string Text, string Band) Gauge(double? f)
     {
-        if (f is not { } t) return (0, "#8A9099", "--");
+        if (f is not { } t) return (0, "#8A9099", "--", "No reading");
         var sweep = Math.Clamp((t - 30) / 80, 0, 1) * 269.9;
         var color = t switch
         {
@@ -523,7 +624,8 @@ public partial class MainWindowViewModel : ObservableObject
             < 88 => "#E8730C",   // hot: orange
             _ => "#C62828"       // very hot: red
         };
-        return (sweep, color, $"{t:F1}°F");
+        var band = t switch { < 50 => "Cold", < 62 => "Cool", < 72 => "Comfortable", < 80 => "Warm", < 88 => "Hot", _ => "Very hot" };
+        return (sweep, color, $"{t:F1}°F", band);
     }
 
     // Failsafe: if sensor data has been unavailable too long, turn the fan off rather than leave it running blind.
@@ -695,6 +797,11 @@ public partial class MainWindowViewModel : ObservableObject
         catch (Exception ex) { _loggingService.LogMessage(LogCategory.Error, $"Could not save window size: {ex.Message}"); }
     }
 
-    public void Dispose() { _pollCts?.Cancel(); _retryTimer?.Stop(); _plugTimer?.Stop(); _countdownTimer?.Stop(); }
+    public void Dispose()
+    {
+        if (_lastRecordedOn is { } on) _history.Add(new FanEvent(DateTime.Now, on, "App stopped"));
+        _temps.SaveIfDirty();
+        _pollCts?.Cancel(); _retryTimer?.Stop(); _plugTimer?.Stop(); _countdownTimer?.Stop();
+    }
 }
 

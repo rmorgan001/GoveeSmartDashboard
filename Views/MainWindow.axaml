@@ -8,7 +8,9 @@
         xmlns:sys="clr-namespace:System;assembly=System.Runtime"
         Title="{Binding AssemblyVersion, StringFormat='GoVee Smart Dashboard v{0}'}"
         Width="680"
-        Height="650">
+        Height="650"
+        MinWidth="620"
+        MinHeight="600">
     <Grid>
     <TabControl Background="Wheat">
         <TabControl.Styles>
@@ -47,18 +49,19 @@
                             Orientation="Horizontal"
                             Spacing="10">
                     <TextBlock VerticalAlignment="Center" Text="Fan:" />
-                    <ListBox SelectedIndex="{Binding FanModeIndex}">
+                    <ListBox SelectedIndex="{Binding FanModeIndex}" ToolTip.Tip="Who controls the fan: AUTO follows the temperature rules, ON or OFF forces it until you switch back.">
                         <ListBox.ItemsPanel>
                             <ItemsPanelTemplate>
                                 <StackPanel Orientation="Horizontal" Spacing="5" />
                             </ItemsPanelTemplate>
                         </ListBox.ItemsPanel>
-                        <ListBoxItem Content="AUTO" />
-                        <ListBoxItem Content="ON" />
-                        <ListBoxItem Content="OFF" />
+                        <ListBoxItem Content="AUTO" ToolTip.Tip="The temperature rules turn the fan on and off for you." />
+                        <ListBoxItem Content="ON" ToolTip.Tip="Keep the fan on. Automatic control is paused." />
+                        <ListBoxItem Content="OFF" ToolTip.Tip="Keep the fan off. Automatic control is paused." />
                     </ListBox>
                     <Border MaxWidth="400"
                             Padding="10,4"
+                            ToolTip.Tip="Shows whether the temperature rules or you are in control of the fan."
                             VerticalAlignment="Center"
                             Background="{Binding ModeBannerBg}"
                             CornerRadius="8">
@@ -75,11 +78,13 @@
                                 Spacing="6">
                         <TextBlock FontSize="64"
                                    FontWeight="Bold"
+                                   ToolTip.Tip="The fan's real state as last reported by the plug. A warning sign means it is unknown or not yet confirmed."
                                    Foreground="{Binding FanHeadlineColor}"
                                    Text="{Binding FanHeadline}"
                                    TextAlignment="Center" />
                         <TextBlock FontSize="48"
                                    FontWeight="Bold"
+                                   ToolTip.Tip="Why the fan is in its current state."
                                    Foreground="#B22222"
                                    Text="{Binding FanStatement}"
                                    TextAlignment="Center"
@@ -89,6 +94,12 @@
                                    Foreground="#3A3A3A"
                                    IsVisible="{Binding FanProgress, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                    Text="{Binding FanProgress}"
+                                   TextAlignment="Center"
+                                   TextWrapping="Wrap" />
+                        <TextBlock FontSize="12"
+                                   FontWeight="Normal"
+                                   Foreground="#5A6470"
+                                   Text="{Binding HistorySummary}"
                                    TextAlignment="Center"
                                    TextWrapping="Wrap" />
                         <TextBlock FontSize="12"
@@ -111,6 +122,7 @@
                       ColumnDefinitions="*,Auto,*">
                     <StackPanel Grid.Column="0"
                                 MaxWidth="300"
+                                ToolTip.Tip="Current Inside temperature. The needle and colour show how warm it is; the fan stays off when it is at or below your minimum."
                                 HorizontalAlignment="Left"
                                 Spacing="2">
                         <TextBlock HorizontalAlignment="Center"
@@ -118,6 +130,12 @@
                                    FontWeight="Bold"
                                    Foreground="{Binding InsideColor}"
                                    Text="{Binding InsideValue}" />
+                        <TextBlock HorizontalAlignment="Center"
+                                   FontSize="12"
+                                   FontWeight="SemiBold"
+                                   Foreground="{Binding InsideColor}"
+                                   Text="{Binding InsideBand}" />
+                        <StackPanel Margin="0,2,0,0" HorizontalAlignment="Center" Orientation="Horizontal" Spacing="8">
                         <Viewbox Width="100" Height="100" HorizontalAlignment="Center">
                         <Grid Width="120" Height="120">
                             <Arc StartAngle="135"
@@ -262,6 +280,31 @@
                                      Fill="{Binding InsideColor}" />
                         </Grid>
                         </Viewbox>
+                            <StackPanel VerticalAlignment="Center"
+                                        ToolTip.Tip="Today's Inside readings from midnight to midnight. The dotted line marks the current time."
+                                        Spacing="1">
+                                <TextBlock FontSize="10"
+                                           FontWeight="Normal"
+                                           Foreground="#5A6470"
+                                           Text="{Binding InsideChartLabel}" />
+                                <Border Width="100"
+                                        Height="64"
+                                        Background="#14000000"
+                                        ClipToBounds="True"
+                                        CornerRadius="4">
+                                    <Canvas Width="100" Height="64">
+                                        <Path Data="{Binding ChartNowPath}"
+                                              Stroke="#66000000"
+                                              StrokeDashArray="2,2"
+                                              StrokeThickness="1" />
+                                        <Path Data="{Binding InsideChartPath}"
+                                              Stroke="{Binding InsideColor}"
+                                              StrokeJoin="Round"
+                                              StrokeThickness="1.5" />
+                                    </Canvas>
+                                </Border>
+                            </StackPanel>
+                        </StackPanel>
                         <TextBlock HorizontalAlignment="Center"
                                    FontSize="12"
                                    FontWeight="Normal"
@@ -272,6 +315,7 @@
                     </StackPanel>
                     <StackPanel Grid.Column="1"
                                 Margin="8,12,8,0"
+                                ToolTip.Tip="Time until the next automatic check of the sensors and plug. The ring fills as the time passes."
                                 HorizontalAlignment="Center"
                                 VerticalAlignment="Top"
                                 Spacing="2">
@@ -294,7 +338,7 @@
                                    FontWeight="Normal"
                                    Foreground="#5A6470"
                                    Text="{Binding CountdownCaption}" />
-                        <TextBlock MaxWidth="150"
+                        <TextBlock MaxWidth="130"
                                    HorizontalAlignment="Center"
                                    FontSize="11"
                                    FontWeight="Normal"
@@ -306,6 +350,7 @@
                     </StackPanel>
                     <StackPanel Grid.Column="2"
                                 MaxWidth="300"
+                                ToolTip.Tip="Current Lanai temperature. The needle and colour show how warm it is; the fan runs while it is cooler than your on-temperature."
                                 HorizontalAlignment="Right"
                                 Spacing="2">
                         <TextBlock HorizontalAlignment="Center"
@@ -313,6 +358,36 @@
                                    FontWeight="Bold"
                                    Foreground="{Binding LanaiColor}"
                                    Text="{Binding LanaiValue}" />
+                        <TextBlock HorizontalAlignment="Center"
+                                   FontSize="12"
+                                   FontWeight="SemiBold"
+                                   Foreground="{Binding LanaiColor}"
+                                   Text="{Binding LanaiBand}" />
+                        <StackPanel Margin="0,2,0,0" HorizontalAlignment="Center" Orientation="Horizontal" Spacing="8">
+                            <StackPanel VerticalAlignment="Center"
+                                        ToolTip.Tip="Today's Lanai readings from midnight to midnight. The dotted line marks the current time."
+                                        Spacing="1">
+                                <TextBlock FontSize="10"
+                                           FontWeight="Normal"
+                                           Foreground="#5A6470"
+                                           Text="{Binding LanaiChartLabel}" />
+                                <Border Width="100"
+                                        Height="64"
+                                        Background="#14000000"
+                                        ClipToBounds="True"
+                                        CornerRadius="4">
+                                    <Canvas Width="100" Height="64">
+                                        <Path Data="{Binding ChartNowPath}"
+                                              Stroke="#66000000"
+                                              StrokeDashArray="2,2"
+                                              StrokeThickness="1" />
+                                        <Path Data="{Binding LanaiChartPath}"
+                                              Stroke="{Binding LanaiColor}"
+                                              StrokeJoin="Round"
+                                              StrokeThickness="1.5" />
+                                    </Canvas>
+                                </Border>
+                            </StackPanel>
                         <Viewbox Width="100" Height="100" HorizontalAlignment="Center">
                         <Grid Width="120" Height="120">
                             <Arc StartAngle="135"
@@ -457,6 +532,7 @@
                                      Fill="{Binding LanaiColor}" />
                         </Grid>
                         </Viewbox>
+                        </StackPanel>
                         <TextBlock HorizontalAlignment="Center"
                                    FontSize="12"
                                    FontWeight="Normal"
@@ -593,6 +669,37 @@
             </Grid>
         </TabItem>
 
+        <TabItem FontWeight="Bold" Header="History">
+            <Grid Margin="10" RowDefinitions="Auto,Auto,*">
+                <TextBlock FontSize="24"
+                           FontWeight="Bold"
+                           Text="Fan History" />
+                <TextBlock Grid.Row="1"
+                           Margin="0,0,0,8"
+                           FontWeight="Normal"
+                           Foreground="#3A3A3A"
+                           Text="{Binding HistorySummary}"
+                           TextWrapping="Wrap" />
+                <ScrollViewer Grid.Row="2">
+                    <ItemsControl ItemsSource="{Binding HistoryItems}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="0,2" ColumnDefinitions="130,*">
+                                    <TextBlock FontWeight="Normal"
+                                               Foreground="#5A6470"
+                                               Text="{Binding When}" />
+                                    <TextBlock Grid.Column="1"
+                                               Foreground="{Binding Color}"
+                                               Text="{Binding Text}"
+                                               TextWrapping="Wrap" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </Grid>
+        </TabItem>
+
         <TabItem FontWeight="Bold" Header="Settings">
             <ScrollViewer>
                 <StackPanel MaxWidth="900">
@@ -622,97 +729,175 @@
                     </Border>
                     <Border Background="DarkSlateGray" Classes="card">
                         <StackPanel>
-                            <Grid ColumnDefinitions="*,150" RowDefinitions="*,*,*,*,*,*,*,*">
-                                <TextBlock Grid.Row="0"
-                                           Grid.Column="0"
-                                           VerticalAlignment="Center"
-                                           FontWeight="DemiBold"
-                                           Foreground="#8B949E"
-                                           Text="Polling On/Off" />
+                            <Grid ColumnDefinitions="*,150" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto">
+                                <StackPanel Grid.Row="0"
+                                            Grid.Column="0"
+                                            Margin="0,4,10,4"
+                                            VerticalAlignment="Center">
+                                    <TextBlock FontWeight="DemiBold"
+                                               Foreground="#8B949E"
+                                               Text="Check automatically" />
+                                    <TextBlock FontSize="11"
+                                               FontWeight="Normal"
+                                               Foreground="#A9B4BE"
+                                               Text="Turn off to pause all sensor and plug checks."
+                                               TextWrapping="Wrap" />
+                                </StackPanel>
                                 <CheckBox Grid.Row="0"
                                           Grid.Column="1"
                                           VerticalAlignment="Center"
                                           Content="Enabled"
                                           Foreground="Gold"
-                                          IsChecked="{Binding Settings.IsPolling}" />
-                                <TextBlock Grid.Row="1"
-                                           Grid.Column="0"
-                                           VerticalAlignment="Center"
-                                           FontWeight="DemiBold"
-                                           Foreground="#8B949E"
-                                           Text="Polling Interval (seconds)" />
+                                          IsChecked="{Binding None}"
+                                          ToolTip.Tip="Turn off to pause all sensor and plug checks." />
+                                <StackPanel Grid.Row="1"
+                                            Grid.Column="0"
+                                            Margin="0,4,10,4"
+                                            VerticalAlignment="Center">
+                                    <TextBlock FontWeight="DemiBold"
+                                               Foreground="#8B949E"
+                                               Text="How often to check (seconds)" />
+                                    <TextBlock FontSize="11"
+                                               FontWeight="Normal"
+                                               Foreground="#A9B4BE"
+                                               Text="Time between automatic checks. Each check also scans the Bluetooth sensors for a few seconds."
+                                               TextWrapping="Wrap" />
+                                </StackPanel>
                                 <NumericUpDown Grid.Row="1"
                                                Grid.Column="1"
+                                               VerticalAlignment="Center"
                                                Maximum="300"
                                                Minimum="2"
+                                               ToolTip.Tip="Time between automatic checks. Each check also scans the Bluetooth sensors for a few seconds."
                                                Value="{Binding Settings.PollingIntervalSeconds}" />
-                                <TextBlock Grid.Row="2"
-                                           Grid.Column="0"
-                                           VerticalAlignment="Center"
-                                           FontWeight="DemiBold"
-                                           Foreground="#8B949E"
-                                           Text="Plug 1 Off (Inside Temp &lt; °F)" />
+                                <StackPanel Grid.Row="2"
+                                            Grid.Column="0"
+                                            Margin="0,4,10,4"
+                                            VerticalAlignment="Center">
+                                    <TextBlock FontWeight="DemiBold"
+                                               Foreground="#8B949E"
+                                               Text="Turn the fan off when Inside is at or below (°F)" />
+                                    <TextBlock FontSize="11"
+                                               FontWeight="Normal"
+                                               Foreground="#A9B4BE"
+                                               Text="Keeps the house from getting too cold."
+                                               TextWrapping="Wrap" />
+                                </StackPanel>
                                 <NumericUpDown Grid.Row="2"
                                                Grid.Column="1"
+                                               VerticalAlignment="Center"
                                                Maximum="100"
                                                Minimum="32"
+                                               ToolTip.Tip="Keeps the house from getting too cold."
                                                Value="{Binding Settings.LowTempLimit, StringFormat=\{0:F2\}}" />
-                                <TextBlock Grid.Row="3"
-                                           Grid.Column="0"
-                                           VerticalAlignment="Center"
-                                           FontWeight="DemiBold"
-                                           Foreground="#8B949E"
-                                           Text="Plug 1 On (Lanai Temp &lt; °F)" />
+                                <StackPanel Grid.Row="3"
+                                            Grid.Column="0"
+                                            Margin="0,4,10,4"
+                                            VerticalAlignment="Center">
+                                    <TextBlock FontWeight="DemiBold"
+                                               Foreground="#8B949E"
+                                               Text="Turn the fan on when Lanai is below (°F)" />
+                                    <TextBlock FontSize="11"
+                                               FontWeight="Normal"
+                                               Foreground="#A9B4BE"
+                                               Text="The fan runs while the lanai is cooler than this."
+                                               TextWrapping="Wrap" />
+                                </StackPanel>
                                 <NumericUpDown Grid.Row="3"
                                                Grid.Column="1"
+                                               VerticalAlignment="Center"
                                                Maximum="100"
                                                Minimum="32"
+                                               ToolTip.Tip="The fan runs while the lanai is cooler than this."
                                                Value="{Binding Settings.HighTempLimit, StringFormat=\{0:F2\}}" />
-                                <TextBlock Grid.Row="4"
-                                           Grid.Column="0"
-                                           VerticalAlignment="Center"
-                                           FontWeight="DemiBold"
-                                           Foreground="#8B949E"
-                                           Text="# of HighTempLimit Checks" />
+                                <StackPanel Grid.Row="4"
+                                            Grid.Column="0"
+                                            Margin="0,4,10,4"
+                                            VerticalAlignment="Center">
+                                    <TextBlock FontWeight="DemiBold"
+                                               Foreground="#8B949E"
+                                               Text="Checks in a row before the fan switches" />
+                                    <TextBlock FontSize="11"
+                                               FontWeight="Normal"
+                                               Foreground="#A9B4BE"
+                                               Text="The fan only changes after this many checks agree. Higher means fewer false switches."
+                                               TextWrapping="Wrap" />
+                                </StackPanel>
                                 <NumericUpDown Grid.Row="4"
                                                Grid.Column="1"
+                                               VerticalAlignment="Center"
                                                Maximum="10"
                                                Minimum="1"
-                                               Value="{Binding Settings.HighTempContCnt, StringFormat=\{0:F1\}}" />
-                                <TextBlock Grid.Row="5"
-                                           Grid.Column="0"
-                                           VerticalAlignment="Center"
-                                           FontWeight="DemiBold"
-                                           Foreground="#8B949E"
-                                           Text="Gap between On/Off (°F)" />
+                                               ToolTip.Tip="The fan only changes after this many checks agree. Higher means fewer false switches."
+                                               Value="{Binding Settings.HighTempContCnt, StringFormat=\{0:F0\}}" />
+                                <StackPanel Grid.Row="5"
+                                            Grid.Column="0"
+                                            Margin="0,4,10,4"
+                                            VerticalAlignment="Center">
+                                    <TextBlock FontWeight="DemiBold"
+                                               Foreground="#8B949E"
+                                               Text="Gap between on and off (°F)" />
+                                    <TextBlock FontSize="11"
+                                               FontWeight="Normal"
+                                               Foreground="#A9B4BE"
+                                               Text="The fan turns off this many degrees above its on-temperature. Stops rapid on/off switching."
+                                               TextWrapping="Wrap" />
+                                </StackPanel>
                                 <NumericUpDown Grid.Row="5"
                                                Grid.Column="1"
+                                               VerticalAlignment="Center"
                                                Maximum="20"
                                                Minimum="0"
+                                               ToolTip.Tip="The fan turns off this many degrees above its on-temperature. Stops rapid on/off switching."
                                                Value="{Binding Settings.TempHysteresis, StringFormat=\{0:F1\}}" />
-                                <TextBlock Grid.Row="6"
-                                           Grid.Column="0"
-                                           VerticalAlignment="Center"
-                                           FontWeight="DemiBold"
-                                           Foreground="#8B949E"
-                                           Text="Min On/Off Time (seconds)" />
+                                <StackPanel Grid.Row="6"
+                                            Grid.Column="0"
+                                            Margin="0,4,10,4"
+                                            VerticalAlignment="Center">
+                                    <TextBlock FontWeight="DemiBold"
+                                               Foreground="#8B949E"
+                                               Text="Wait between switches (seconds)" />
+                                    <TextBlock FontSize="11"
+                                               FontWeight="Normal"
+                                               Foreground="#A9B4BE"
+                                               Text="After the fan switches by itself, it waits this long before switching again."
+                                               TextWrapping="Wrap" />
+                                </StackPanel>
                                 <NumericUpDown Grid.Row="6"
                                                Grid.Column="1"
+                                               VerticalAlignment="Center"
                                                Maximum="3600"
                                                Minimum="0"
+                                               ToolTip.Tip="After the fan switches by itself, it waits this long before switching again."
                                                Value="{Binding Settings.MinStateSeconds}" />
-                                <TextBlock Grid.Row="7"
-                                           Grid.Column="0"
-                                           VerticalAlignment="Center"
-                                           FontWeight="DemiBold"
-                                           Foreground="#8B949E"
-                                           Text="No Sensor Data Failsafe (minutes)" />
+                                <StackPanel Grid.Row="7"
+                                            Grid.Column="0"
+                                            Margin="0,4,10,4"
+                                            VerticalAlignment="Center">
+                                    <TextBlock FontWeight="DemiBold"
+                                               Foreground="#8B949E"
+                                               Text="Safety shut-off if sensors go quiet (minutes)" />
+                                    <TextBlock FontSize="11"
+                                               FontWeight="Normal"
+                                               Foreground="#A9B4BE"
+                                               Text="Turns the fan off if no temperatures arrive for this long."
+                                               TextWrapping="Wrap" />
+                                </StackPanel>
                                 <NumericUpDown Grid.Row="7"
                                                Grid.Column="1"
+                                               VerticalAlignment="Center"
                                                Maximum="120"
                                                Minimum="1"
+                                               ToolTip.Tip="Turns the fan off if no temperatures arrive for this long."
                                                Value="{Binding Settings.SensorLossMinutes}" />
                             </Grid>
+                            <TextBlock Margin="0,8,0,0"
+                                       FontSize="12"
+                                       FontWeight="SemiBold"
+                                       Foreground="#FFC857"
+                                       IsVisible="{Binding Settings.Warnings, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                       Text="{Binding Settings.Warnings}"
+                                       TextWrapping="Wrap" />
                         </StackPanel>
                     </Border>
                     <Border Background="DarkSlateGray" Classes="card">
@@ -764,6 +949,14 @@
                                 <Button Classes="primary"
                                         Command="{Binding Settings.SaveCommand}"
                                         Content="Save Settings" />
+                                <Button Classes="primary"
+                                        Command="{Binding Settings.RestoreDefaultsCommand}"
+                                        Content="Restore Defaults"
+                                        ToolTip.Tip="Put the check, temperature and timing values back to their defaults. Your API key and devices are not changed." />
+                                <TextBlock VerticalAlignment="Center"
+                                           FontWeight="SemiBold"
+                                           Foreground="Gold"
+                                           Text="{Binding Settings.SaveStatus}" />
                             </StackPanel>
                             <TextBlock FontSize="12"
                                        Foreground="#8B949E"
@@ -842,6 +1035,7 @@
             VerticalAlignment="Top"
             Classes="primary"
             Command="{Binding FindAndPollCommand}"
-            Content="Find / Refresh Devices" />
+            Content="Find / Refresh Devices"
+            ToolTip.Tip="Look for the plug and sensors again and read their current state now." />
     </Grid>
 </Window>
